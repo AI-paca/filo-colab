@@ -1,0 +1,15 @@
+{
+  "model": "deepvk/RuModernBERT-base",
+  "revision": "8aee6f818db9070b635a549580dc64dcfa03e39a",
+  "training_commit": "e591427",
+  "bias": 0.25,
+  "dev_n": 59,
+  "files": {
+    "base/config.json": "f0619b29a3e3047f8c650e4cbf1d7ecdb31dd472d6786556bf57bdee4d4d881d",
+    "base/model.safetensors": "676bc7a1bcf9c65d05919534420cc727e1e9e617a39ec9808a31d2d2d3654d3c",
+    "base/special_tokens_map.json": "2ea3c1eb27baf06d75115d453c067c1832d7101a97243b298a4af8d59c916d62",
+    "base/tokenizer.json": "a648622822a938fca174540ec4bf7753541cb4130aaf52b120b186d33fae6ee6",
+    "base/tokenizer_config.json": "3abfa4d377bae0c112d08dc02d7705657704da4484dbb661e9a35c5155b8febc",
+    "router.safetensors": "735650eb27b9519ffdfb75cd5f6d2e55ac32fc9423f3579f36025e1bf3527a77"
+  }
+}

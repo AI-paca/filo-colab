@@ -1,0 +1,6 @@
+{
+  "resources.json": "3efb2833a67c0184fac2ea9986c04f9585bfb89fb943a4ab1a6bcbed641d6be0",
+  "ru/depparse/syntagrus_nocharlm.pt": "bc536455d62ab206bc587d544023eb78e815372d9ded4e4fb10a971ad4ea38f8",
+  "ru/pos/syntagrus_nocharlm.pt": "1f2611cdcde8c7b9eaae45b9e0b764f4d38dbffcc5b54c2a8366499b5052d3bd",
+  "ru/pretrain/conll17.pt": "35a5ab2fa207f484c467de547e42726c2d3a95812f6eae58504f34416565d8cb"
+}
