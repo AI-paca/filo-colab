@@ -2,6 +2,7 @@
 
 import warnings
 
+from filo.progress import Bar
 from filo.runtime import workers
 
 from .cluster_filter import apply_reviewed_clusters
@@ -78,7 +79,18 @@ def prepare_forms(db, model):
         ]
     )
 
+    bar = Bar(
+        "Очистка · язык и форма сообщения", db.sql("select count(*) from turns").fetchone()[0], "сообщений"
+    )
+
     def batches():
+        def completed(job):
+            rows = job.result()
+            bar.advance(len(rows))
+            return pa.RecordBatch.from_arrays(
+                [pa.array(v, type=pa.string()) for v in zip(*rows)], schema=schema
+            )
+
         jobs = deque()
         count = workers(580)
         cursor = db.execute("select record_id,source_release,text_raw from turns")
@@ -88,14 +100,9 @@ def prepare_forms(db, model):
             while rows := cursor.fetchmany(512):
                 jobs.append(pool.submit(classify_batch, rows))
                 if len(jobs) >= 2 * count:
-                    yield pa.RecordBatch.from_arrays(
-                        [pa.array(v, type=pa.string()) for v in zip(*jobs.popleft().result())],
-                        schema=schema,
-                    )
+                    yield completed(jobs.popleft())
             for job in jobs:
-                yield pa.RecordBatch.from_arrays(
-                    [pa.array(v, type=pa.string()) for v in zip(*job.result())], schema=schema
-                )
+                yield completed(job)
 
     db.register("forms", pa.Table.from_batches(batches(), schema=schema))
     db.sql("""create or replace temp table classified as
@@ -119,19 +126,21 @@ def screen(db, model=None):
     unknown = releases - KNOWN_RELEASES
     if unknown:
         warnings.warn(f"No reviewed template families for {sorted(unknown)}", stacklevel=2)
-    print("Поиск повторов", flush=True)
+    stages = Bar("Очистка · поиск повторов", 5, "этапов")
     prepare_edges(db)
     topics = discover(frame_counts(db))
     db.register("topics", topics)
     flag_frames(db, db.table("edges"), reviewed=True)
-    print("Разбор форм", flush=True)
+    stages.advance(detail="Разбор форм")
     prepare_forms(db, model)
+    stages.advance(detail="Поиск похожих текстов")
     prepare_neighbors(db)
     db.execute("drop table bands; drop table sketches; drop table edges")
-    print("Кластеризация", flush=True)
+    stages.advance(detail="Кластеризация")
     apply_reviewed_clusters(db, CLEANING_CONFIG / "reviewed_clusters.tsv")
-    print("Применение правил", flush=True)
+    stages.advance(detail="Применение правил")
     resolve_decisions(db)
+    stages.advance()
     return topics
 
 

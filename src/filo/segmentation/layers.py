@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from filo.progress import track
+
 from .segments import install
 
 LAYERS = {
@@ -32,7 +34,7 @@ def load(db, folder):
         db.execute(
             "create schema if not exists s03_segmentation; create schema if not exists s04_annotation"
         )
-        for table, file in LAYERS.items():
+        for table, file in track(LAYERS.items(), "Восстановление разметки", "таблиц"):
             db.execute(f"create table {table} as from read_parquet(?)", [str(path / (file + ".parquet"))])
         db.execute("alter table s04_annotation.human_messages add primary key(record_id)")
         db.execute("create view s03_segmentation.bio as from s02_cleaning.bio")

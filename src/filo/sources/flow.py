@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+from filo.progress import Bar
+
 from .releases import SPEC, extract, fetch, register_shards
 
 # Count each user turn once, never both Arena answers.
@@ -33,7 +35,9 @@ def collect(db, raw, m, seed, *, keep=False):
         "create or replace temp table foreign_rows(release varchar, shard integer, physical_row bigint, dialog_id varchar, language varchar, turns varchar[])"
     )
     totals = []
-    for release, spec in json.loads(SPEC.read_text()).items():
+    releases = json.loads(SPEC.read_text())
+    files = Bar("Загрузка и проверка", sum(len(s["files"]) for s in releases.values()), "файлов")
+    for release, spec in releases.items():
         identity, history = LAYOUT[release]
         foreign, messages = 0, 0
         for i, entry in enumerate(spec["files"]):
@@ -55,10 +59,12 @@ def collect(db, raw, m, seed, *, keep=False):
                 order by sha256(?||dialog_id),physical_row limit ?""",
                 [seed, m],
             )
+            files.advance(detail=release)
             if not keep:
                 path.unlink()  # Локальная копия шарда нужна только во время чтения.
         totals.append((release, foreign, messages))
         print(release, foreign, messages, flush=True)
+    assembly = Bar("Сборка русскоязычного корпуса", 2, "шага")
     db.execute("""create or replace temp table classified as
         with valid as (select dialog_id, not bool_or(coalesce(bad,true) or coalesce(len(turns),0)=0)
             and count(distinct sha256(to_json(turns)))=1 ok from candidates group by 1)
@@ -72,6 +78,7 @@ def collect(db, raw, m, seed, *, keep=False):
     db.execute("""create or replace temp table volume as select release as source_release,reason,
         count(*) dialogs,coalesce(sum(len(turns)),0)::bigint messages from classified group by all
         union all select release,'language',dialogs,messages from rejected_totals""")
+    assembly.advance(detail="Запись ходов")
     db.execute("begin")
     try:
         db.execute("create or replace table s01_sources.flow as from volume")
@@ -95,6 +102,7 @@ def collect(db, raw, m, seed, *, keep=False):
             [seed, m],
         )
         db.commit()
+        assembly.advance()
     except BaseException:
         db.rollback()
         raise

@@ -9,6 +9,8 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import normalize
 from threadpoolctl import threadpool_limits
 
+from filo.progress import Bar
+
 
 @threadpool_limits.wrap(limits=2)
 def assignments(db, release, size):
@@ -50,12 +52,14 @@ def assignments(db, release, size):
     projector = TruncatedSVD(min(48, min(matrix.shape) - 1), random_state=1953).fit(matrix)
     vectors = np.empty((size, projector.components_.shape[0]), dtype=np.float32)
     cursor = db.execute("select excerpt from excerpts where source_release=? order by dialog_id", [release])
+    bar = Bar(f"Кластеризация · {release}", size, "диалогов")
     start = 0
     while batch := cursor.fetchmany(3000):
         vectors[start : start + len(batch)] = normalize(
             projector.transform(vectorizer.transform([r[0] for r in batch]))
         )
         start += len(batch)
+        bar.advance(len(batch))
     # Preserve the historical fit order, including its two independent fixed-seed models.
     return MiniBatchKMeans(
         n_clusters=min(1024, size), batch_size=2048, n_init=3, random_state=1953
