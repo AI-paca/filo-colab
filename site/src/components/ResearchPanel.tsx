@@ -14,6 +14,7 @@ import { BioScannerDrawer } from './BioScannerDrawer';
 import { ParamsDrawer } from './ParamsDrawer';
 import { clamp, fmt, type ReproParams } from '../utils/transitions';
 import { repo } from '../data/story';
+import { figures, figuresForStep } from '../data/figures';
 import tables from '../data/figureTables.json';
 import './research-panel.css';
 
@@ -38,32 +39,6 @@ interface Props {
   chapter: number;
   children: ReactNode;
 }
-
-const figures = [
-  {
-    number: 1,
-    steps: 'heatmap core reduction',
-    title: 'Совпадение с разметкой при сокращении набора языковых признаков',
-  },
-  {
-    number: 2,
-    steps: 'panel bio bio-model bio-groups benchmark author',
-    title: 'Качество выделения речи и время обработки сообщения',
-  },
-  {
-    number: 3,
-    steps: 'question pairs sign-method signs length rank-method trend checks',
-    title: 'Устойчивость вывода H2 при изменении числа диалогов',
-  },
-  { number: 4, steps: 'profiles', title: 'Средняя ρ Спирмена внутри диалогов после очистки' },
-  {
-    number: 5,
-    steps: 'intent transitions score',
-    title: 'Что следует за просьбой и за командой по разметке агента',
-  },
-  { number: 6, steps: 'rarity tone', title: 'Средняя ρ Спирмена внутри диалогов с разметкой речевых актов' },
-  { number: 7, steps: 'h5 styles', title: 'Наблюдаемые доли сближения со стилями и случайный фон' },
-];
 
 function readable(value: string) {
   if (!value || !Number.isFinite(Number(value))) return value;
@@ -298,8 +273,7 @@ export function ResearchPanel({ tab, onTab, onClose, params, onChange, id, chapt
   const { width, dragging, grip, controls } = usePanelWidth();
   const [all, setAll] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  // A chapter can cover more than one hypothesis (H4 and H5).
-  const visible = all || id === 'results' ? figures : figures.filter((f) => f.steps.split(' ').includes(id));
+  const visible = figuresForStep(id, all);
   const context = tab === 'charts' && !all;
   useEffect(() => {
     scroller.current?.scrollTo(0, 0);
@@ -344,9 +318,9 @@ export function ResearchPanel({ tab, onTab, onClose, params, onChange, id, chapt
       <div className="research-scroll" ref={scroller}>
         <section hidden={tab !== 'charts'}>
           <div className="research-filter">
-            <span>Показать рисунки исследования</span>
+            <span>Материалы исследования</span>
             <button onClick={() => setAll(true)} aria-pressed={all}>
-              Все (7)
+              Все рисунки ({figures.length})
             </button>
             <button onClick={() => setAll(false)} aria-pressed={!all}>
               {id === 'results' ? 'Итоги' : 'По теме'}

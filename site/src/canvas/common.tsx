@@ -112,3 +112,13 @@ export const teal = '#00796e',
   orange = '#dc7722',
   purple = '#7763bd',
   gray = '#91a6ae';
+
+export function QValue({ q }: { q: number }) {
+  if (q >= 0.001) return <>{fmt(q, 5)}</>;
+  const exponent = Math.floor(Math.log10(q));
+  return (
+    <>
+      {fmt(q / 10 ** exponent, 2)}·10<sup>−{Math.abs(exponent)}</sup>
+    </>
+  );
+}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { H3_CANDIDATES } from '../data/researchData';
 import { limits, features } from '../data/results.json';
 import { checksFor, confirmations, smoothstep } from '../utils/transitions';
-import { Notes, type SceneProps } from './common';
+import { Notes, QValue, type SceneProps } from './common';
 import './feature-flow.css';
 
 // The search cohort is fixed to the published q < 0.05. Only the validation
@@ -60,6 +60,51 @@ function validation(q: number) {
   return { rejected, remaining, confirmed, sets };
 }
 
+function CheckTable({ rows, q }: { rows: typeof H3_CANDIDATES; q: number }) {
+  return (
+    <table className="checks-table">
+      <thead>
+        <tr>
+          <th scope="col" rowSpan={2}>
+            Признак
+          </th>
+          <th scope="colgroup" colSpan={2}>
+            Сдвиг
+          </th>
+          <th scope="colgroup" colSpan={2}>
+            Тренд
+          </th>
+        </tr>
+        <tr>
+          {['С 1-го', 'Со 2-го', 'С 1-го', 'Со 2-го'].map((text, i) => (
+            <th scope="col" key={i}>
+              {text}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => {
+          const values = checksFor(row.f);
+          return (
+            <tr key={row.f} data-feature={row.f}>
+              <th scope="row">
+                <span className={row.dir > 0 ? 'checks-up' : 'checks-down'}>{row.dir > 0 ? '↑' : '↓'}</span>{' '}
+                {displayName(row)}
+              </th>
+              {checks.map((k) => (
+                <td key={k} data-pass={values[k] < q} title={'q = ' + String(values[k]).replace('.', ',')}>
+                  <QValue q={values[k]} />
+                </td>
+              ))}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
 export function FeatureFlow({ p, params }: SceneProps) {
   const host = useRef<HTMLDivElement>(null);
   const [[w, h], resize] = useState([960, 360]);
@@ -101,6 +146,21 @@ export function FeatureFlow({ p, params }: SceneProps) {
       y: offset + lineStep * (0.5 + (mobile && group ? sets[0].length + 1.6 : 0)),
     };
   };
+  const checklist = (
+    <>
+      <h3>Сколько признаков осталось после каждого условия</h3>
+      <div className="feature-checklist">
+        {gates.map((name, k) => (
+          <div key={k} data-active={p >= gateTimes[k] - 0.012 && p < (gateTimes[k + 1] ?? 0.69) - 0.012}>
+            <span>
+              {name} {k % 2 ? 'со второго' : 'с первого'} хода
+            </span>
+            <b>{p >= gateTimes[k] + 0.015 ? remaining[k] : '·'}</b>
+          </div>
+        ))}
+      </div>
+    </>
+  );
   const notes = [
     'Сравним начало и конец диалога. Каждая капля обозначает один языковой признак.',
     'С первого хода меняются ' +
@@ -414,8 +474,8 @@ export function FeatureFlow({ p, params }: SceneProps) {
         </p>
       </section>
       <Notes
-        title="Четыре проверки"
-        source="Таблицы 6–8 · Отложенная половина корпуса"
+        title={at < 3 ? 'Отбор признаков' : 'Проверка сдвигов'}
+        source="Статья · H3 · Таблица 8 · Отложенная половина корпуса"
         tip={
           <>
             <h3>Что значит «подтвердился»</h3>
@@ -434,24 +494,76 @@ export function FeatureFlow({ p, params }: SceneProps) {
           </>
         }
       >
-        <strong>
-          {confirmed.length} из {common}
-        </strong>
-        <p>Признаки, выдержавшие все проверки при q &lt; {threshold}.</p>
-        <div className="feature-checklist">
-          {gates.map((name, k) => (
-            <div key={k}>
-              <span>
-                {name} {k % 2 ? 'со второго' : 'с первого'}
-              </span>
-              <b>{remaining[k]}</b>
+        {at < 3 ? (
+          <>
+            <strong>
+              {common} из {features.length}
+            </strong>
+            <p>
+              Для проверки на новых диалогах нужны признаки, у которых сдвиг виден с обоих начал. Пересекаем
+              списки из исследования при q &lt; 0,05.
+            </p>
+            <div className="feature-checklist">
+              <div>
+                <span>С первого хода</span>
+                <b>{first}</b>
+              </div>
+              <div>
+                <span>Со второго хода</span>
+                <b>{second}</b>
+              </div>
+              <div>
+                <span>В обоих списках</span>
+                <b>{common}</b>
+              </div>
             </div>
-          ))}
-        </div>
-        <p>
-          В таблице показано, сколько признаков осталось после очередного условия. Каждый диалог новой выборки
-          содержит не менее четырёх пригодных ходов.
-        </p>
+          </>
+        ) : at < 5 ? (
+          <>
+            <strong>8 104 диалога</strong>
+            <p>
+              Начинаем с {common} признаков. После каждой проверки оставляем те, у которых q &lt; {threshold}{' '}
+              для направления из поисковой выборки.
+            </p>
+            {checklist}
+          </>
+        ) : (
+          <>
+            <strong>
+              {confirmed.length} из {common}
+            </strong>
+            <p>
+              В 8 104 новых диалогах проверили направление каждого сдвига. Порог для всех четырёх проверок — q
+              &lt; {threshold}.
+            </p>
+            <div className="checks-totals">
+              <b className="checks-up">↑ Чаще · {sets[0].length}</b>
+              <b className="checks-down">↓ Реже · {sets[1].length}</b>
+            </div>
+            <h3>
+              {q === 0.05
+                ? 'Таблица 8 · Подтверждённые изменения'
+                : 'Подтверждённые изменения при выбранном пороге'}
+            </h3>
+            <p className="checks-description">Значения q для сдвига и тренда с первого и со второго хода.</p>
+            {confirmed.length > 0 && <CheckTable rows={sets.flat()} q={q} />}
+            {confirmed.length < common && (
+              <details className="checks-rejected">
+                <summary>Не прошли хотя бы одну проверку · {common - confirmed.length}</summary>
+                <p>
+                  Стрелка показывает направление, найденное при поиске. Выделены значения q, которые не прошли
+                  порог.
+                </p>
+                <CheckTable rows={H3_CANDIDATES.filter((_, i) => rejected[i] !== -1)} q={q} />
+              </details>
+            )}
+
+            <details className="checks-rejected">
+              <summary>Этапы отбора</summary>
+              {checklist}
+            </details>
+          </>
+        )}
       </Notes>
     </>
   );

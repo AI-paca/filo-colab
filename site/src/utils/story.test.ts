@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { steps } from '../data/story';
+import { figures, figuresForStep } from '../data/figures';
 import acts from '../data/actProfiles.json';
 import correlations from '../data/profileCorrelations.json';
 import tables from '../data/figureTables.json';
@@ -140,4 +141,19 @@ test('The request branches sum to the correct denominators and use expected coun
       start === 1 ? [5, 4.91, 1] : [3, 2.4, 1],
     );
   }
+});
+
+test('The research panel selects figures by topic within the shared H2/H3 and H4/H5 chapters', () => {
+  const ids = steps.map((s) => s.id);
+  for (const figure of figures) {
+    for (const id of figure.steps.split(' ')) assert.ok(ids.includes(id));
+  }
+  const numbers = (id: string) => figuresForStep(id).map((figure) => figure.number);
+  assert.deepEqual(numbers('length'), [3]);
+  for (const id of ['rank-method', 'trend', 'checks']) assert.deepEqual(numbers(id), []);
+  assert.deepEqual(numbers('profiles'), [4]);
+  assert.deepEqual(numbers('transitions'), [5]);
+  assert.deepEqual(numbers('tone'), [6]);
+  for (const id of ['h5', 'styles']) assert.deepEqual(numbers(id), [7]);
+  assert.equal(figuresForStep('checks', true).length, 7);
 });

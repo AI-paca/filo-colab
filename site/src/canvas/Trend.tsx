@@ -1,6 +1,6 @@
 import { adverbs, checks } from '../data/results.json';
 import { fmt, smoothstep } from '../utils/transitions';
-import { Notes, Switch, type SceneProps } from './common';
+import { Notes, QValue, Switch, type SceneProps } from './common';
 import './trend.css';
 
 const comparisons = adverbs.flatMap((row, start) =>
@@ -168,16 +168,6 @@ function Spike({ p }: { p: number }) {
       </div>
       <p className="caption">{label}</p>
     </div>
-  );
-}
-
-function QValue({ q }: { q: number }) {
-  if (q >= 0.001) return <>{fmt(q, 5)}</>;
-  const exponent = Math.floor(Math.log10(q));
-  return (
-    <>
-      {fmt(q / 10 ** exponent, 2)}·10<sup>−{Math.abs(exponent)}</sup>
-    </>
   );
 }
 

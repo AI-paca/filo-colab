@@ -158,3 +158,108 @@
     gap: 8px;
   }
 }
+.checks-up {
+  color: var(--teal);
+}
+.checks-down {
+  color: #aa5011;
+}
+.checks-totals {
+  display: flex;
+  gap: 1.7em;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.checks-description {
+  color: var(--muted);
+  margin: 3px 0 9px;
+  font-size: 12px;
+}
+.checks-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(10px, 2.4cqw, 12px);
+}
+.checks-table th,
+.checks-table td {
+  text-align: center;
+  padding: 6px 1px;
+  border-bottom: 1px solid var(--rule);
+}
+.checks-table thead {
+  background: var(--rp-blue);
+}
+.checks-table thead th[rowspan],
+.checks-table tbody th {
+  width: 36%;
+  text-align: left;
+  padding-left: 3px;
+  line-height: 1.28;
+  font-weight: 680;
+  overflow-wrap: anywhere;
+}
+.checks-table td {
+  white-space: nowrap;
+}
+.checks-table td:nth-child(2),
+.checks-table td:nth-child(4) {
+  border-left: 1px solid var(--rule);
+}
+.checks-table sup {
+  font-size: 0.73em;
+}
+.checks-rejected {
+  margin-top: 10px;
+}
+.checks-rejected summary {
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--teal);
+}
+.checks-rejected p {
+  margin-block: 7px;
+}
+.checks-table td[data-pass='false'] {
+  background: #fde8ce;
+  color: #97400a;
+  font-weight: 800;
+}
+.feature-checklist [data-active='true'] {
+  background: var(--rp-blue);
+  font-weight: 750;
+}
+@container panel (max-width:420px) {
+  .checks-table {
+    font-size: 11px;
+  }
+  .checks-table :is(thead, tbody, tr) {
+    display: block;
+  }
+  .checks-table tr {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .checks-table thead th[rowspan] {
+    display: none;
+  }
+  .checks-table thead th[colspan] {
+    grid-column: span 2;
+  }
+  .checks-table tbody th {
+    width: auto;
+    grid-column: 1/-1;
+    border: 0;
+    padding-bottom: 0;
+  }
+  .checks-table td {
+    padding-top: 3px;
+  }
+  .checks-table td:nth-child(2),
+  .checks-table td:nth-child(4) {
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+}
