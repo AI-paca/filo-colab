@@ -21,7 +21,7 @@ def coordinates(db, space):
         if not db.sql("""select count(*) from information_schema.tables where table_schema='s12_register_comparison'
                          and table_name='reference_coordinates'""").fetchone()[0]:
             raise ValueError(
-                "Для H5 нужны опубликованные референсные чанки. Откройте обновлённый снимок database/cleaning."
+                "Для H5 нужны образцы пяти стилей. Выполните study.references(db, LABELS)."
             )
         return {
             k: [k]

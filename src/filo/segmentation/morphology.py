@@ -1,16 +1,4 @@
-# Ported from taskv7@fce1f5d: the same Stanza + pymorphy3 method.
-"""Stage 2a. Annotate every word by section 3.1 and every symbol by its Unicode cluster.
-
-Input:  corpus_dir/turns.parquet (from 01_import.py)
-Output: corpus_dir/grammar/ (written by section F)
-    counts-*.parquet  one row per turn: denominators and feature counts
-    steps-*.parquet   one row per word step: sparse feature increments in text order
-
-A symbol is any Unicode punctuation or symbol grapheme cluster. Every NEW symbol adds
-its own category 'symbol_U+XXXX' (an emoji made of several code points is one cluster).
-Code blocks and URLs are masked out (same length, so offsets stay valid); quoted text
-is still counted, but quotes do not feed the '?', '!' and politeness counts.
-"""
+"""Разбор русских слов с помощью Stanza и pymorphy3. Смещения относятся к исходному тексту."""
 
 import re
 import unicodedata
