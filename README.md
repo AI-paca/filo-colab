@@ -1,6 +1,6 @@
 # Как меняется речь пользователя в диалогах с ИИ
 
-[Открыть в Google Colab](https://colab.research.google.com/github/AI-paca/filo-colab/blob/main/user_speech_analysis.ipynb) · [Блокнот](user_speech_analysis.ipynb) · [Результаты](#результаты)
+[**Интерактивная визуализация**](https://ai-paca.github.io/filo-colab/) · [Открыть в Google Colab](https://colab.research.google.com/github/AI-paca/filo-colab/blob/main/user_speech_analysis.ipynb) · [Блокнот](user_speech_analysis.ipynb) · [Результаты](#результаты)
 
 В начале беседы пользователь может попросить объяснить задачу, а затем написать «Сделай короче». Становится ли тон более командным? На отложенной выборке подтвердились 10 из 22 изменений частот. Наречия и частицы встречаются чаще, формы повелительного наклонения — реже. Значимого учащения команд после просьбы по меткам агента не обнаружено. Для вывода о тоне нужна независимая ручная разметка.
 
