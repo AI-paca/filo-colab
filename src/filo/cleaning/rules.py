@@ -126,7 +126,7 @@ def screen(db, model=None):
     unknown = releases - KNOWN_RELEASES
     if unknown:
         warnings.warn(f"No reviewed template families for {sorted(unknown)}", stacklevel=2)
-    stages = Bar("Очистка · поиск повторов", 5, "этапов")
+    stages = Bar("Очистка", 5, "этапов")
     prepare_edges(db)
     topics = discover(frame_counts(db))
     db.register("topics", topics)

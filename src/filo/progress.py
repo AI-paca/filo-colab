@@ -50,7 +50,7 @@ class Bar:
         if not _shell or not self.total:
             return
         now = monotonic()
-        if self.done < self.total and now - self.last < 0.5:
+        if 1 < self.done < self.total and now - self.last < 0.5:
             return
         self.last = now
         pct = 100 * self.done / self.total
