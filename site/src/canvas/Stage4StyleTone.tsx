@@ -1,5 +1,5 @@
 import { Transitions } from './ActTransitions';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Shuffle } from 'lucide-react';
 import { H4_DATA } from '../data/researchData';
 import tables from '../data/figureTables.json';
@@ -8,7 +8,7 @@ import { Bars, Notes, orange, purple, teal, gray, type SceneProps } from './comm
 import './h4-steps.css';
 import { Rarity } from './Rarity';
 import { Score } from './Score';
-import { Style } from './Style';
+const Style = lazy(() => import('./Style').then((m) => ({ default: m.Style })));
 
 const labels = [
   'Глаголы 2-го лица',
@@ -615,5 +615,9 @@ export function Stage4StyleTone(props: SceneProps) {
       score: Score,
       tone: Tone,
     }[props.id] ?? Style;
-  return <Component {...props} />;
+  return (
+    <Suspense fallback={<div className="graphic" />}>
+      <Component {...props} />
+    </Suspense>
+  );
 }

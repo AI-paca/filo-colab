@@ -1,14 +1,14 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { H5_DATA } from '../data/researchData';
-import { styleKeys as styles } from '../data/styles';
+import { coverage, samples, styles, styleIndex } from '../utils/styleMap';
+import { OrbitMap } from './OrbitMap';
 import { approach, paired } from '../data/results.json';
-import { fmt, outsideCount, smoothstep } from '../utils/transitions';
+import { switchExample as example, crossing } from '../data/styleDistances.json';
+import { fmt, smoothstep } from '../utils/transitions';
 import { Bars, Notes, Switch, orange, teal, type SceneProps } from './common';
 import './style5.css';
 
 const { n, fixed, matched } = H5_DATA.coverage;
-const StylePlanets = lazy(() => import('../three/StylePlanets').then((m) => ({ default: m.StylePlanets })));
-
 // A manual switch interrupts playback and travels through the same intermediate
 // frames as the original animation, including when the direction is reversed.
 function useTransitionTo(p: number, seek: SceneProps['seek']) {
@@ -16,10 +16,10 @@ function useTransitionTo(p: number, seek: SceneProps['seek']) {
   const [motion, setMotion] = useState<{ to: number; at: number } | null>(null);
   const current = motion?.to === p ? motion.at : p;
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
-  const transition = (to: number) => {
+  const transition = (to: number, from = current) => {
     cancelAnimationFrame(frame.current);
     seek(to);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(current - to) < 0.005) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(from - to) < 0.005) {
       setMotion(null);
       return;
     }
@@ -30,7 +30,7 @@ function useTransitionTo(p: number, seek: SceneProps['seek']) {
         setMotion(null);
         return;
       }
-      setMotion({ to, at: current + (to - current) * u });
+      setMotion({ to, at: from + (to - from) * u });
       frame.current = requestAnimationFrame(draw);
     };
     draw(started);
@@ -38,27 +38,67 @@ function useTransitionTo(p: number, seek: SceneProps['seek']) {
   return [current, transition] as const;
 }
 
-function Boundary(props: SceneProps) {
-  const [p, transition] = useTransitionTo(props.p, props.seek);
-  const outside = outsideCount(p, fixed, matched);
-  const phase = outside === fixed ? 0 : outside === matched ? 1 : -1;
+function MapMethod() {
   return (
     <>
-      <section className="graphic space">
-        <Switch
-          values={['Эталон в 50 слов', 'По длине реплики']}
-          selected={phase}
-          change={(v) => transition(v ? 0.85 : 0.18)}
-        />
-        <Suspense fallback={<div className="planets" />}>
-          <StylePlanets p={p} />
-        </Suspense>
+      <p>
+        Для сайта построили общую двумерную проекцию методом классического многомерного шкалирования (MDS).
+        Взяли 17 524 хода из 8 302 диалогов и пять центров. Для каждой пары сложили абсолютные разности 13
+        частот частей речи (L₁).
+      </p>
+      <p>
+        Две главные координаты приблизительно передают взаимные расстояния. Совпадающие точки крупнее. И
+        границы, и сближение, и статистические проверки рассчитаны по исходным частотам в 13 измерениях.
+        Расстояние на экране может отличаться от исходного.
+      </p>
+    </>
+  );
+}
+
+function Boundary(props: SceneProps) {
+  const [p, transition] = useTransitionTo(props.p, props.seek);
+  const t = smoothstep(0.23, 0.8, p);
+  const counts = coverage(t);
+  const outside = counts[5];
+  const phase = t === 0 ? 0 : t === 1 ? 1 : -1;
+  return (
+    <>
+      <section className="graphic space approach">
+        <div className="approach-controls boundary-control">
+          <Switch
+            values={['Эталон в 50 слов', 'По длине реплики']}
+            selected={phase}
+            change={(v) => transition(v ? 0.86 : 0.16)}
+          />
+          <span>
+            <b>{fmt(outside)}</b> из {fmt(n)} вне всех пяти стилей
+          </span>
+        </div>
+        <div className="style-legend">
+          <span className="outer-key">Вне пяти стилей</span>
+          <span>Цвет остальных точек — ближайший стиль</span>
+        </div>
+        <OrbitMap p={p} mode="boundary" counts={counts} />
         <div className="caption">
-          {phase === 0
-            ? 'У 4 106 из 5 342 реплик точки лежат вне всех пяти границ. Короткие реплики сравнили с образцами по 50 слов.'
-            : phase < 0
-              ? 'Меняем длину образцов. Границы стилей сдвигаются, хотя мы сравниваем те же самые реплики.'
-              : 'При равной длине за границами осталось 97 реплик. Отдельный стиль не обнаружили. Но к какому стилю речь приближается в самом диалоге?'}
+          {phase === 0 ? (
+            <>
+              <b>За границами оказалось большинство реплик.</b> В короткой реплике одно слово сильно меняет
+              долю части речи. Возьмём образцы той же длины.
+            </>
+          ) : phase === 1 ? (
+            <>
+              <b>
+                За границей осталось {fmt(matched)} реплик из {fmt(n)}.
+              </b>{' '}
+              Остальные попали хотя бы в одну из пяти областей. Оснований выделить отдельный стиль промтов по
+              этому признаку нет.
+            </>
+          ) : (
+            <>
+              Меняется только длина образцов. Точка меняет цвет, когда реплика попадает в область хотя бы
+              одного стиля.
+            </>
+          )}
         </div>
       </section>
       <Notes
@@ -66,18 +106,20 @@ function Boundary(props: SceneProps) {
         source="Статья · H5 · 5 342 последние реплики"
         tip={
           <>
-            <h3>Что означают орбиты</h3>
+            <h3>Как построена карта</h3>
             <p>
-              Центр — средние частоты 13 групп частей речи. Для каждой реплики складываем абсолютные
-              отклонения от этих частот. Внутри границы лежат 95 % образцов стиля.
+              Центр каждого стиля задают средние доли 13 групп частей речи. Манхэттенское расстояние L₁ —
+              сумма абсолютных разностей этих долей между репликой и центром.
+            </p>
+            <MapMethod />
+            <p>
+              Граница стиля — радиус, который охватывает 95 % его образцов. Красным отмечены реплики, у
+              которых все пять расстояний больше соответствующих радиусов. Остальные окрашены по ближайшему
+              центру в исходных 13 измерениях.
             </p>
             <p>
-              Орбиты и позиции точек условны. Нажмите на название планеты, чтобы увидеть число реплик, для
-              которых этот стиль ближайший.
-            </p>
-            <p>
-              Если пользователь сам пишет запрос и контекст, их стиль может совпадать. Тогда профиль L(t) вряд
-              ли поможет найти границу контекста.
+              В промежуточных кадрах плавно меняем отношение расстояния к радиусу между двумя замерами.
+              Отдельную кластеризацию оставшихся точек в статье не проводили.
             </p>
           </>
         }
@@ -89,6 +131,15 @@ function Boundary(props: SceneProps) {
             ['По 50 слов', fixed, orange],
             ['Равная длина', matched, teal],
           ]}
+          max={n}
+        />
+        <h3>Ближайший центр по L₁</h3>
+        <Bars
+          rows={styleIndex.map((i) => [
+            styles[i][1],
+            samples[0].matrix.reduce((a, r) => a + r[i], 0),
+            styles[i][2],
+          ])}
           max={n}
         />
       </Notes>
@@ -104,125 +155,72 @@ const difference = ({ observed, background }: { observed: number; background: nu
 function StyleApproach(props: SceneProps) {
   const { params } = props;
   const [p, transition] = useTransitionTo(props.p, props.seek);
-  const business = approach[0].ref_business;
-  const threshold = String(params.fdrQ).replace('.', ',');
-  const second = p >= 0.565;
+  const all = p >= 0.425;
+  const second = all ? p >= 0.73 : p >= 0.238;
   const current = approach[Number(second)];
+  const threshold = String(params.fdrQ).replace('.', ',');
   const passes = styles.filter(([key]) => current[key].q < params.fdrQ).length;
-  const phase = smoothstep(0.455, 0.68, p);
+  const sample = current.ref_business.n;
+  const count = sample - current.tie.count - current.no_approach.count;
+  const business = current.ref_business;
+  const { matrix, switched } = samples[+second];
+  const seekMap = (many: boolean, fromSecond: boolean) => {
+    const end = many ? (fromSecond ? 1 : 0.656) : fromSecond ? 0.345 : 0.193;
+    const begin = many ? (fromSecond ? 0.731 : 0.426) : fromSecond ? 0.238 : 0;
+    transition(end, many === all ? p : begin);
+  };
   return (
     <>
       <section className="graphic centered approach" data-start={second ? 2 : 1}>
-        <div className="shift-controls">
+        <div className="approach-controls">
+          <Switch
+            values={['Один диалог', 'Вся выборка']}
+            selected={Number(all)}
+            change={(i) => seekMap(!!i, second)}
+          />
+          <span>{all ? fmt(sample) + ' диалогов' : 'Три реплики по ' + example.words + ' слова'}</span>
           <Switch
             values={['С 1-го хода', 'Со 2-го хода']}
             selected={Number(second)}
-            change={(i) => transition(i ? 1 : 0.34)}
+            change={(i) => seekMap(all, !!i)}
           />
-          <span>{fmt(current.ref_business.n)} диалогов</span>
-          <div>
-            Значимых отличий при q &lt; {threshold} <b>{passes} из 5</b>
-          </div>
         </div>
-        <div className="shift-plot">
-          <div className="shift-row shift-key">
+        <div className="style-legend">
+          {all ? (
+            <span>Точки — реплики. Цвет показывает ближайший стиль.</span>
+          ) : (
             <span>
-              Стиль <small>Фон → наблюдение</small>
+              Один диалог на фоне выборки. Сравниваем {second ? 'второй' : 'первый'} и последний ходы.
             </span>
-            <div className="shift-axis">
-              <span>Реже</span>
-              <b>Случайный фон</b>
-              <span>Чаще</span>
-            </div>
-            <span>Разность, п. п.</span>
-            <span>q</span>
-          </div>
-          {styles.map(([key, label], i) => {
-            const before = difference(approach[0][key]),
-              after = difference(approach[1][key]);
-            const start = smoothstep(0.015 + i * 0.023, 0.178 + i * 0.023, p);
-            const t = smoothstep(0.448 + i * 0.012, 0.653 + i * 0.012, p);
-            const dx = start * (before + (after - before) * t);
-            const datum = current[key];
-            const pass = datum.q < params.fdrQ;
-            const arrow =
-              (approach[0][key].q < params.fdrQ ? 1 - t : 0) + (approach[1][key].q < params.fdrQ ? t : 0);
-            return (
-              <div
-                key={key}
-                className="shift-row shift-data"
-                data-significant={pass}
-                data-dir={dx > 0 ? 'more' : 'less'}
-              >
-                <div className="shift-name">
-                  {label}
-                  <small>
-                    {percent(datum.background)} → {percent(datum.observed)}
-                  </small>
-                </div>
-                <div className="shift-axis" aria-hidden="true">
-                  <span className="shift-stem"></span>
-                  <span
-                    className="shift-trace"
-                    style={{
-                      width: (Math.abs(before) * 100) / 6 + '%',
-                      left: 50 + (Math.min(before, 0) * 100) / 6 + '%',
-                      opacity: phase * (1 - smoothstep(0.692, 0.855, p)),
-                    }}
-                  />
-                  <div
-                    className="shift-line"
-                    style={{
-                      width: (Math.abs(dx) * 100) / 6 + '%',
-                      left: 50 + (Math.min(dx, 0) * 100) / 6 + '%',
-                      opacity: 0.52 + 0.48 * arrow,
-                    }}
-                  >
-                    <i
-                      style={{ opacity: arrow, transform: 'scale(' + Math.min(1, Math.abs(dx) * 5) + ')' }}
-                    />
-                  </div>
-                  <span
-                    className="shift-dot"
-                    style={{ left: 50 + (dx * 100) / 6 + '%', opacity: 1 - arrow }}
-                  />
-                </div>
-                <strong>{signed(difference(datum))}</strong>
-                <span className="shift-q">{datum.q < 0.001 ? '< 0,001' : fmt(datum.q, 3)}</span>
-              </div>
-            );
-          })}
-          <div className="shift-row shift-scale">
-            <div className="shift-axis">
-              {[-3, -2, -1, 0, 1, 2, 3].map((value) => (
-                <span key={value} style={{ left: ((value + 3) * 100) / 6 + '%' }}>
-                  {value > 0 ? '+' : ''}
-                  {value}
-                </span>
-              ))}
-            </div>
-          </div>
+          )}
         </div>
-        <div className="caption">
-          {p < 0.19 ? (
-            <>
-              В начале каждой стрелки — доля, которую ожидали бы при случайном порядке двух реплик. Стрелка
-              показывает, на сколько процентных пунктов отличается наблюдаемая доля.
-            </>
-          ) : params.fdrQ !== 0.05 ? (
-            <>
-              При выбранном пороге q &lt; {threshold} стрелки показывают значимые отличия. Кружки отмечают
-              остальные оценки. В статье принят порог 0,05.
-            </>
-          ) : !second ? (
-            <>
-              <b>С первого хода четыре стиля отличаются от фона.</b> Художественный и разговорный лидируют
-              чаще ожидаемого, деловой и публицистический — реже.
-            </>
+        <OrbitMap p={p} mode={all ? 'all' : 'example'} second={second} threshold={params.fdrQ} />
+        <div className="caption" aria-live="polite">
+          {!all ? (
+            !second ? (
+              <>
+                <b>Сначала ближе всего художественный стиль, в конце — деловой.</b> Расстояние до делового
+                центра сократилось с {fmt(example.ref_business[0], 2)} до {fmt(example.ref_business[2], 2)}. В
+                этом диалоге это наибольшее сближение.
+              </>
+            ) : (
+              <>
+                <b>Второй и последний ходы совпали по всем 13 частотам.</b> У обоих ближайший стиль деловой.
+                Если начать со второго хода, сдвига в этом диалоге нет.
+              </>
+            )
           ) : (
             <>
-              <b>Со второго хода значимых отличий от фона нет.</b> Выборки разные. На {paired.ref_business.n}{' '}
-              общих диалогах влияние первого хода подтвердить не удалось.
+              {passes === 0 ? (
+                <b>Ни один стиль значимо не отличается от случайного фона.</b>
+              ) : (
+                <b>От фона отличаются {passes} из 5 стилей.</b>
+              )}{' '}
+              {params.fdrQ === 0.05
+                ? second
+                  ? 'Со второго хода для всех пяти стилей q ≥ 0,782. На 920 общих диалогах разница между двумя началами не подтверждена.'
+                  : 'С первого хода чаще ожидаемого сближались с художественным и разговорным стилями, реже — с деловым и публицистическим.'
+                : 'Порог в статье равен 0,05.'}
             </>
           )}
         </div>
@@ -232,6 +230,14 @@ function StyleApproach(props: SceneProps) {
         source="Статья · Таблица 12 и рисунок 7 · Блокнот · Рисунок 14"
         tip={
           <>
+            <h3>Ближайший стиль и наибольшее сближение</h3>
+            <p>
+              Эти результаты могут различаться. В другом диалоге по шесть слов в каждом ходе. В конце ближе
+              всего публицистический центр (L₁ = {fmt(crossing.ref_journalism[2], 3)}), но сильнее всего
+              сократилось расстояние до научного (на{' '}
+              {fmt(crossing.ref_science[0] - crossing.ref_science[2], 3)}).
+            </p>
+            <p>Оба примера выбраны из {paired.ref_business.n} общих диалогов для объяснения метода.</p>
             <h3>Почему две выборки</h3>
             <p>
               Берём пары одной длины от 3 до 50 слов. Равенство длин первого и последнего ходов не гарантирует
@@ -269,42 +275,120 @@ function StyleApproach(props: SceneProps) {
           </>
         }
       >
-        <h3>Что меняется при выборе начала</h3>
+        <h3>
+          {all ? 'Вся выборка' : 'Один диалог'} · {second ? 'со второго' : 'с первого'} хода
+        </h3>
+        {!all ? (
+          <>
+            <p>
+              Каждой реплике отвечает одна точка на карте. Числа в таблице — расстояния L₁, то есть суммы
+              абсолютных разностей частот 13 групп частей речи. Из начального расстояния вычитаем конечное.
+              Самая большая положительная разность определяет стиль.
+            </p>
+            <table className="paired-details">
+              <thead>
+                <tr>
+                  <th>Стиль</th>
+                  <th>Начало</th>
+                  <th>Конец</th>
+                  <th>Разность</th>
+                </tr>
+              </thead>
+              <tbody>
+                {styles.map(([key, label]) => {
+                  const d = example[key],
+                    a = d[Number(second)],
+                    b = d[2];
+                  return (
+                    <tr key={key}>
+                      <td>{label}</td>
+                      <td>{fmt(a, 3)}</td>
+                      <td>{fmt(b, 3)}</td>
+                      <td>{fmt(a - b, 4)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </>
+        ) : (
+          <>
+            <h3>Где сильнее всего сократилось расстояние</h3>
+            <p>
+              Доли считаем по всем {fmt(sample)} парам. В {fmt(count)} есть один максимум, без сближения —{' '}
+              {fmt(current.no_approach.count)}, с равным результатом — {fmt(current.tie.count)}.
+            </p>
+            <p>
+              Сравниваем долю наибольших сближений с каждым стилем с тем, что получили бы при случайном выборе
+              порядка двух реплик.
+            </p>
+            <table className="paired-details">
+              <thead>
+                <tr>
+                  <th>Стиль</th>
+                  <th>Фон</th>
+                  <th>Доля</th>
+                  <th>Δ, п. п.</th>
+                  <th>q</th>
+                </tr>
+              </thead>
+              <tbody>
+                {styles.map(([key, label]) => {
+                  const d = current[key];
+                  return (
+                    <tr key={key} className={d.q < params.fdrQ ? 'style-hit' : ''}>
+                      <td>{label}</td>
+                      <td>{percent(d.background)}</td>
+                      <td>{percent(d.observed)}</td>
+                      <td>{signed(difference(d))}</td>
+                      <td>{d.q < 0.001 ? '< 0,001' : fmt(d.q, 3)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <h3>Деловой стиль · {second ? 'со второго' : 'с первого'} хода</h3>
+            <p>
+              В прямом порядке он лидирует в {fmt(business.count)} парах, в обратном — в{' '}
+              {fmt(business.reverse)}. Фон равен их среднему, делённому на число всех пар. Получается{' '}
+              {percent(business.background)}.
+            </p>
+            <h3>Сменился ли ближайший центр</h3>
+            <p>
+              Строка — ближайший стиль в начале, столбец — в конце. Ближайший центр сменился в {fmt(switched)}{' '}
+              из {fmt(sample)} диалогов. В одной и той же области могут находиться реплики с разными
+              ближайшими центрами.
+            </p>
+            <table className="paired-details transition-grid">
+              <thead>
+                <tr>
+                  <th>Из / в</th>
+                  {styleIndex.map((i) => (
+                    <th key={i}>{styles[i][1][0]}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {styleIndex.map((i) => (
+                  <tr key={i}>
+                    <td>{styles[i][1]}</td>
+                    {styleIndex.map((j) => (
+                      <td key={j}>{fmt(matrix[i][j])}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p>
+              Это описательные количества. Для них здесь нет проверки значимости. Когда каждая из двух реплик
+              попадала ровно в одну область, в обоих случаях это был один и тот же стиль.
+            </p>
+          </>
+        )}
+        <MapMethod />
         <p>
-          Нулевая линия — случайный фон для каждого стиля. Разность равна наблюдаемой доле минус ожидаемая.
-          Стрелки показывают значимые отклонения от фона, кружки — остальные. Пунктир во время перехода
-          отмечает результат с первого хода.
-        </p>
-        <table className="paired-details">
-          <thead>
-            <tr>
-              <th>Стиль</th>
-              <th>Фон</th>
-              <th>Доля</th>
-              <th>Пар</th>
-            </tr>
-          </thead>
-          <tbody>
-            {styles.map(([key, label]) => (
-              <tr key={key}>
-                <td>{label}</td>
-                <td>{percent(current[key].background)}</td>
-                <td>{percent(current[key].observed)}</td>
-                <td>{current[key].count}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <h3>Деловой стиль с первого хода</h3>
-        <p>
-          В прямом порядке деловой стиль лидирует в {business.count} парах, в обратном — в{' '}
-          {fmt(business.reverse)}. Фон равен их среднему, делённому на число всех пар. Получается{' '}
-          {percent(business.background)}.
-        </p>
-        <p>
-          Расстояние до стиля — сумма абсолютных разностей частот 13 групп частей речи в реплике и в среднем
-          по стилю. Выбираем стиль с наибольшим сокращением расстояния. Равенства и случаи без сближения
-          остаются в знаменателе.
+          Движение соединяет два измеренных положения. Промежуточные ходы не восстанавливаем. Выборки с
+          первого и второго хода показываем по очереди.
         </p>
         <h3>Доля без сближения</h3>
         <Bars
@@ -317,7 +401,7 @@ function StyleApproach(props: SceneProps) {
           max={100}
         />
         <p>
-          Выделены различия при q &lt; {threshold} по двустороннему точному критерию с поправкой Бенджамини —
+          Порог значимости q &lt; {threshold} по двустороннему точному критерию с поправкой Бенджамини —
           Хохберга.
         </p>
       </Notes>

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  outsideCount,
   computeReproMetrics,
   DEFAULT_REPRO_PARAMS,
   getH2WordPoint,
   countAdjacentRepeats,
   permuteKeepFirst,
 } from './transitions';
+import { coverage } from './styleMap';
 import data from '../data/results.json';
 import { CLEAN_GROUPS } from '../data/researchData';
 import labels from '../data/labels.json';
@@ -29,7 +29,7 @@ test('Cleaning balances and model features match the paper', () => {
 });
 
 test('H5 preserves population and matches both measured counts', () => {
-  const series = Array.from({ length: 101 }, (_, i) => outsideCount(i / 100, 4106, 97));
+  const series = Array.from({ length: 101 }, (_, i) => coverage(i / 100)[5]);
   assert.equal(series[0], 4106);
   assert.equal(series.at(-1), 97);
   assert.ok(series.every((n, i) => i === 0 || n <= series[i - 1]));

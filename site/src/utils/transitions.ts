@@ -25,10 +25,6 @@ export function confirmations(q: number) {
   return H3_CANDIDATES.filter((row) => checksFor(row.f).every((value) => value < q));
 }
 
-export function outsideCount(progress: number, fixed: number, matched: number) {
-  return Math.round(fixed + (matched - fixed) * smoothstep(0.23, 0.8, progress));
-}
-
 export const fmt = (n: number, digits = 0) =>
   n.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
