@@ -32,6 +32,7 @@ def configure():
     # Матрицы обрабатываются несколькими процессами. Внутри каждого работает один BLAS.
     for name in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
         os.environ[name] = "1"
+    os.environ["USE_TF"] = "0"  # Для BIO нужен только PyTorch.
     os.environ["TOKENIZERS_PARALLELISM"] = "false"
     os.environ["FILO_TAG_WORKERS"] = str(workers(900))
 

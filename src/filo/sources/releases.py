@@ -1,45 +1,25 @@
-"""Download pinned shards and stream Russian user turns into an exchange Parquet."""
+"""Чтение закреплённых версий источников и отбор русскоязычных ходов."""
 
-import hashlib
 import json
 import os
-import shutil
 from pathlib import Path
-from tempfile import NamedTemporaryFile
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 import pyarrow as pa
 
 from .arena import resolve
+from .assets import download
 
 SPEC = Path(__file__).resolve().parents[3] / "configs/sources/releases.json"
 
 
-def digest(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
 def fetch(directory, release, spec, entry):
     path = directory / release / Path(entry["path"]).name
-    if path.is_file() and path.stat().st_size == entry["size"] and digest(path) == entry["sha256"]:
-        return path
-    path.parent.mkdir(parents=True, exist_ok=True)
     base = os.getenv("FILO_HF_ENDPOINT", "https://huggingface.co").rstrip("/")
     url = f"{base}/datasets/{spec['repo']}/resolve/{spec['revision']}/{entry['path']}"
-    with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-        tmp = Path(stream.name)
-    try:
-        token = os.getenv("HF_TOKEN") if base == "https://huggingface.co" else None
-        headers = {"Authorization": f"Bearer {token}"} if token else {}
-        with urlopen(Request(url, headers=headers), timeout=180) as src, tmp.open("wb") as out:
-            shutil.copyfileobj(src, out, length=1 << 20)
-        if tmp.stat().st_size != entry["size"] or digest(tmp) != entry["sha256"]:
-            raise ValueError(f"Неверная контрольная сумма {path.name}")
-        tmp.replace(path)
-    finally:
-        tmp.unlink(missing_ok=True)
-    return path
+    token = os.getenv("HF_TOKEN") if base == "https://huggingface.co" else None
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    return download(Request(url, headers=headers), path, entry["sha256"], entry["size"])
 
 
 def extract(db, path, release, shard):
