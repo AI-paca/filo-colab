@@ -8,6 +8,7 @@ from multiprocessing import get_context
 
 import numpy as np
 
+from filo.progress import Bar
 from filo.segmentation import morphology
 from filo.segmentation.profiles import word_offsets
 
@@ -116,6 +117,7 @@ def matrix(db, folder, step, workers=None, *, signs=False):
     file = folder / ("signs" if signs else "natasha")
     shape = (int(docs[:, 2].sum()), len(SIGNS if signs else COLUMNS))
     if not file.exists():
+        bar = Bar("H1.1 · " + ("пунктуация" if signs else "части речи по Natasha"), len(docs), "сообщений")
         query = db.execute("""select message_id,text_raw from h1_membership join selected using(message_id)
                             order by message_id""")
         i = 0
@@ -128,6 +130,7 @@ def matrix(db, folder, step, workers=None, *, signs=False):
                     raise ValueError("Не совпали сообщения или границы окон")
                 data.tofile(stream)
                 i += len(sizes)
+                bar.advance(len(sizes))
 
             with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as pool:
                 queue = deque()
@@ -353,6 +356,8 @@ def retag_matrix(db, folder, docs, step, columns, method):
         ends = docs[:, 2].cumsum() * len(columns) * 4
         size = partial.stat().st_size if partial.exists() else 0
         i = int(np.searchsorted(ends, size, side="right"))
+        bar = Bar(f"H1.2 · {method}", len(docs), "сообщений")
+        bar.advance(i)
         cursor = db.execute(
             """select message_id, text_raw from h1_membership
                               join selected using(message_id) order by message_id offset ?""",
@@ -370,6 +375,7 @@ def retag_matrix(db, folder, docs, step, columns, method):
                     raise ValueError("Изменилась разбивка сообщений на окна")
                 output.tofile(stream)
                 i += len(sizes)
+                bar.advance(len(sizes))
                 if os.environ.get("FILO_FIT_LOG") and (i % 8192 == 0 or i == 512):
                     print(method, i, "/", len(docs), flush=True)
 

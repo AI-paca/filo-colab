@@ -13,6 +13,7 @@ from scipy.sparse import csr_matrix
 from sklearn.linear_model import SGDClassifier
 from sklearn.preprocessing import StandardScaler
 
+from filo.progress import track
 from filo.runtime import CPU, workers
 from filo.segmentation.profiles import dictionary
 
@@ -130,7 +131,13 @@ def prune(initial, train_one, tolerance, base=(), *, core_size=None):
     if core_size is not None and (type(core_size) is not int or core_size < 1):
         raise ValueError("Размер ядра должен быть положительным целым числом")
     curve = [initial.copy()]
-    while curve[-1]["size"] > len(base) + 1:
+    sizes = []
+    n = initial["size"] - len(base)
+    while n > 1:
+        keep_n = n - 1 if n <= 8 or initial["title"] == "H1.2" else max(8, int(0.66 * n))
+        n = core_size if core_size is not None and keep_n < core_size < n else keep_n
+        sizes.append(n)
+    for keep_n in track(sizes, f"Сокращение {initial['candidate']}", "моделей"):
         last = curve[-1]
         ordered = sorted(
             (
@@ -140,11 +147,6 @@ def prune(initial, train_one, tolerance, base=(), *, core_size=None):
             ),
             key=lambda p: (-p[0], p[1]),
         )
-        n = len(ordered)
-        # Dense steps for the short surface sets, geometric thinning for large dictionaries.
-        keep_n = n - 1 if n <= 8 or last["title"] == "H1.2" else max(8, int(0.66 * n))
-        if core_size is not None and keep_n < core_size < n:
-            keep_n = core_size
         keep = [*base, *(key for _, key in ordered[:keep_n])]
         curve.append(train_one(initial["candidate"] + f"/{len(keep)}", initial["title"], keep))
     plateau = decision(curve, tolerance)
@@ -161,13 +163,22 @@ def fitted_core(curve, size):
     return next(r for r in curve if r["size"] == target)
 
 
-def compare(train_one, sets, title):
+def compare(train_one, sets, title, branch=""):
+    sets = list(sets)
+
     def estimate(pair):
         key, features = pair
         return train_one(key, title, features)
 
     with ThreadPoolExecutor(max_workers=min(workers(1750), max(1, CPU // 3))) as pool:
-        return list(pool.map(estimate, sets))
+        return list(
+            track(
+                pool.map(estimate, sets),
+                f"{title} · логистическая регрессия {branch}",
+                "моделей",
+                len(sets),
+            )
+        )
 
 
 def language_search(names, train_one, tolerance, core_size):
@@ -186,7 +197,7 @@ def extension_search(names, train_one, tolerance, first):
     bases = bases_for(paths["language"]["core"]["features"])
     grids, finalists = {}, []
     for code, base in bases.items():
-        grid = compare(train_one, combinations_of(extras, base, code + "+"), "H1.2")
+        grid = compare(train_one, combinations_of(extras, base, code + "+"), "H1.2", code)
         grids[code] = grid
         path = prune(best(grid), train_one, tolerance, base)
         paths[code] = path

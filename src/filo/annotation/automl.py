@@ -11,6 +11,7 @@ import numpy as np
 from catboost import CatBoostClassifier
 from sklearn.ensemble import ExtraTreesClassifier
 
+from filo.progress import track
 from filo.results import publish
 from filo.runtime import CPU
 
@@ -124,7 +125,7 @@ def benchmark(model, features, step, panel, method):
     raw_spans("Переведи фразу «Луна над рекой».", features, step, model, method)
     warmup = perf_counter() - start
     times, extraction, pairs = [], [], []
-    for row in panel:
+    for row in track(panel, f"H1.2 · {method} · {len(features)} признаков", "сообщений"):
         start = perf_counter()
         matrix = raw_features(row["raw"], features, step, method)
         middle = perf_counter()
@@ -272,7 +273,7 @@ def benchmark_bio(data, panel):
     run("Переведи фразу «Луна над рекой».")
     warmup = perf_counter() - begin
     times, pairs = [], []
-    for item in panel:
+    for item in track(panel, "H1.2 · RuModernBERT", "сообщений"):
         start = perf_counter()
         spans = run(item["raw"])
         times.append(perf_counter() - start)
@@ -365,7 +366,8 @@ def tune(db, folder, data, top, panel, teacher, seed, step, device, audit, reser
         matrix = branch_matrix(db, folder, docs, step, features, subset["method"], names, X)
         x, check = matrix[train], matrix[dev]
         champion = None
-        for name, model in estimators(device, seed):
+        options = list(estimators(device, seed))
+        for name, model in track(options, f"AutoML · {subset['branch']}", "моделей"):
             begin = perf_counter()
             model.fit(x, y)
             pred = model.predict(check).reshape(-1).astype(int)
@@ -406,7 +408,7 @@ def tune(db, folder, data, top, panel, teacher, seed, step, device, audit, reser
     for r in scores:
         model = models[(r["candidate"], r["model"])]
         pairs, times = [], []
-        for item in audit:
+        for item in track(audit, f"Проверка ошибок · {r['branch']}", "сообщений"):
             start_time = perf_counter()
             spans = raw_spans(item["raw"], r["features"], step, model, r["method"])
             times.append(perf_counter() - start_time)

@@ -5,6 +5,8 @@ import os
 import shutil
 from pathlib import Path
 
+from filo.progress import Bar
+
 from . import runtime
 from .cleaning.core import clean
 from .segmentation import layers
@@ -57,14 +59,16 @@ def models(data, labels):
     directory = data / "models/context_bio"
     spec = json.loads((Path(__file__).parents[2] / "configs/h1/bio.json").read_text())
     base = os.getenv("FILO_HF_ENDPOINT", "https://huggingface.co").rstrip("/")
+    models = json.loads((Path(__file__).parents[2] / "configs/h1/stanza.json").read_text())
+    files = Bar("Модели BIO и Stanza", len(spec["files"]) + len(models), "файлов")
     for name, sha in spec["files"].items():
         if name == "router.safetensors":
             shutil.copyfile(labels / "bio" / name, directory / name)
         else:
             url = f"{base}/{spec['model']}/resolve/{spec['revision']}/{Path(name).name}"
             assets.download(url, directory / name, sha)
+        files.advance(detail=Path(name).name)
     stan = data / "models/stanza"
-    models = json.loads((Path(__file__).parents[2] / "configs/h1/stanza.json").read_text())
     for name, sha in models.items():
         url = (
             f"{base}/stanfordnlp/stanza-ru/resolve/0349f5daf75819b380ecc7f852c1c7aeee679146/models/{name[3:]}"
@@ -75,6 +79,7 @@ def models(data, labels):
             )
         )
         assets.download(url, stan / name, sha)
+        files.advance(detail=Path(name).name)
     os.environ["FILO_STANZA_DIR"] = str(stan)
 
 

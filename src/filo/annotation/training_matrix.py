@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+from filo.progress import Bar
 from filo.runtime import workers
 from filo.segmentation.profiles import dictionary
 from filo.segmentation.vocabulary import B_NAMES, POS13
@@ -77,6 +78,7 @@ def materialize(db, folder, step, workers, *, search=False):
         anti join s04_annotation.agent_withheld using(message_id,ordinal) group by message_id"""
     if search:
         spans = "select * from training_spans"
+    bar = Bar("H1.1 · окна текста", db.sql("select count(*) from h1_membership").fetchone()[0], "сообщений")
     reader = db.execute(f"""with spans as ({spans})
         select m.message_id,m.text_raw,p.pattern_ids,b.context_spans,a.spans,s.split
         from h1_membership s join selected m using(message_id)
@@ -91,6 +93,7 @@ def materialize(db, folder, step, workers, *, search=False):
         def save(result):
             for array, stream in zip(result, (x, y, docs)):
                 array.tofile(stream)
+            bar.advance(len(result[2]))
 
         with ProcessPoolExecutor(
             workers, mp_context=get_context("spawn"), initializer=_init, initargs=(patterns, columns, step)
