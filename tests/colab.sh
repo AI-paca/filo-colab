@@ -20,5 +20,6 @@ docker run --rm "${gpu[@]}" --user "$(id -u):$(id -g)" --shm-size=1g \
         python3 -m jupyter nbconvert --to notebook --execute user_speech_analysis.ipynb \
             --output result.ipynb --ExecutePreprocessor.kernel_name=python3 \
             --ExecutePreprocessor.timeout=-1
+        mv result.ipynb filo-colab/
     '
-printf 'Готовый блокнот %s/result.ipynb\n' "$run"
+printf 'Готовый блокнот %s/filo-colab/result.ipynb\n' "$run"
