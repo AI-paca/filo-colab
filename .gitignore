@@ -1,0 +1,10 @@
+/work/
+/data/
+/database/
+*.duckdb*
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+*.pyc
+.pytest_cache/
+.ruff_cache/
