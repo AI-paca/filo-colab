@@ -16,7 +16,7 @@ function useTransitionTo(p: number, seek: SceneProps['seek']) {
   const [motion, setMotion] = useState<{ to: number; at: number } | null>(null);
   const current = motion?.to === p ? motion.at : p;
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
-  const transition = (to: number, from = current) => {
+  const transition = (to: number, from = current, duration = 1350) => {
     cancelAnimationFrame(frame.current);
     seek(to);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(from - to) < 0.005) {
@@ -25,7 +25,7 @@ function useTransitionTo(p: number, seek: SceneProps['seek']) {
     }
     const started = performance.now();
     const draw = (now: number) => {
-      const u = Math.max(0, (now - started) / 1350);
+      const u = Math.max(0, (now - started) / duration);
       if (u >= 1) {
         setMotion(null);
         return;
@@ -45,6 +45,10 @@ function MapMethod() {
         Для сайта построили общую двумерную проекцию методом классического многомерного шкалирования (MDS).
         Взяли 17 524 хода из 8 302 диалогов и пять центров. Для каждой пары сложили абсолютные разности 13
         частот частей речи (L₁).
+      </p>
+      <p>
+        В режиме «Раздвинуть центры» растягиваем плоскость сильнее вблизи пяти эталонов. Одно обратимое
+        преобразование сдвигает центры, точки и сетку. Кнопка «Проекция MDS» возвращает исходный масштаб.
       </p>
       <p>
         Две главные координаты приблизительно передают взаимные расстояния. Совпадающие точки крупнее. И
@@ -167,8 +171,9 @@ function StyleApproach(props: SceneProps) {
   const seekMap = (many: boolean, fromSecond: boolean) => {
     const end = many ? (fromSecond ? 1 : 0.656) : fromSecond ? 0.345 : 0.193;
     const begin = many ? (fromSecond ? 0.731 : 0.426) : fromSecond ? 0.238 : 0;
-    // Replaying the first pair always moves from the first request to the last.
-    transition(end, !many && !fromSecond ? 0 : many === all ? p : begin);
+    // Replay the selected window forwards, even if it was already active.
+    if (many) transition(end, begin, 3600);
+    else transition(end, !fromSecond ? 0 : many === all ? p : begin);
   };
   return (
     <>
@@ -188,7 +193,10 @@ function StyleApproach(props: SceneProps) {
         </div>
         <div className="style-legend">
           {all ? (
-            <span>Точки — реплики. Цвет показывает ближайший стиль.</span>
+            <span>
+              Стрелка — от {second ? 'второго' : 'первого'} запроса к последнему. Цвет показывает ближайший
+              стиль.
+            </span>
           ) : (
             <span className="trajectory-legend">
               {second ? (
@@ -394,8 +402,9 @@ function StyleApproach(props: SceneProps) {
         )}
         <MapMethod />
         <p>
-          Градиент соединяет цвета ближайших стилей в двух измеренных положениях. Промежуточные ходы не
-          восстанавливаем. Выборки с первого и второго хода показываем по очереди.
+          Цвет стрелки меняется от ближайшего стиля в начале к ближайшему в конце. Соединяем две измеренные
+          позиции, промежуточные ходы не восстанавливаем. Если позиции совпали, остаётся точка. Во время
+          движения отдельные стрелки выделяются для наглядности. Статистическую значимость показывает q.
         </p>
         <h3>Доля без сближения</h3>
         <Bars

@@ -32,13 +32,61 @@ export function coverage(mix: number) {
   return counts;
 }
 
-// The very same coordinate frame for every point, every mode and every turn.
-// Isotropic scaling keeps the projection intact when the notes drawer resizes.
-export function styleLayout(w: number, h: number) {
-  const unit = Math.max(1, Math.min((w - 24) / 2.25, (h - 24) / 2.23));
-  const x = (v: number) => w / 2 + (v - 0.245) * unit;
-  const y = (v: number) => h / 2 - (v + 0.065) * unit;
-  const radius = unit * 0.043;
-  return { x, y, unit, centers: centers.map(([a, b]) => ({ x: x(a), y: y(b), radius })) };
+// Gradient of |p|²/2 + strength Σ sqrt(|p-c|² + ε²). Its Jacobian is
+// identity plus a positive semidefinite term. The map is one-to-one and
+// onto (bounded displacement), even partway through an animated change.
+export function spreadPoint(x: number, y: number, strength: number) {
+  let a = x,
+    b = y;
+  if (strength > 0)
+    for (const [cx, cy] of centers) {
+      const dx = x - cx,
+        dy = y - cy;
+      const k = strength / Math.sqrt(dx * dx + dy * dy + 0.065 ** 2);
+      a += k * dx;
+      b += k * dy;
+    }
+  return { x: a, y: b };
+}
+
+// Use a single transform for both samples, the grid and all five centres.
+// Bounding the displacement avoids refitting the axes as dots move.
+export function styleLayout(w: number, h: number, spread = 0) {
+  const innerW = Math.max(1, w - 30);
+  const innerH = Math.max(1, h - 60);
+  const unit = Math.min(innerW / 2.25, innerH / 2.23);
+  const strength = 0.65 * spread;
+  const width = unit * 2.25 * (1 - spread) + innerW * spread;
+  const height = unit * 2.23 * (1 - spread) + innerH * spread;
+  const ax = width / (2.25 + 2 * centers.length * strength);
+  const ay = height / (2.23 + 2 * centers.length * strength);
+  const project = (x: number, y: number) => {
+    const a = spreadPoint(x, y, strength);
+    return { x: w / 2 + (a.x - 0.245) * ax, y: h / 2 - (a.y + 0.065) * ay };
+  };
+  const radius = unit * 0.043 * (1 - spread) + Math.min(w * 0.032, h * 0.054) * spread;
+  return { project, unit, spread, centers: centers.map(([a, b]) => ({ ...project(a, b), radius })) };
 }
 export type MapLayout = ReturnType<typeof styleLayout>;
+export function projectedPairs(view: MapLayout, sample: number) {
+  return samples[sample].dots.map((d, j) => {
+    const from = view.project(d.x0, d.y0);
+    const to = view.project(d.x1, d.y1);
+    const dx = to.x - from.x,
+      dy = to.y - from.y;
+    const length = Math.hypot(dx, dy);
+    return {
+      d,
+      from,
+      to,
+      dx,
+      dy,
+      length,
+      accent: j % 61 === 0,
+      // Stable staging independent of direction, style or q.
+      delay: 0.84 * ((j * 0.61803398875) % 1),
+    };
+  });
+}
+
+export type MapPairs = ReturnType<typeof projectedPairs>;

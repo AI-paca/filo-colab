@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { motionColor, coverage, samples, styles, styleLayout } from './styleMap';
+import { motionColor, coverage, samples, styles, styleLayout, spreadPoint, projectedPairs } from './styleMap';
 import { approach, nearest } from '../data/results.json';
 import { centers, crossing, switchExample } from '../data/styleDistances.json';
 
@@ -53,25 +53,55 @@ test('The four-word example uses the same measured positions in the two samples'
   }
 });
 
-test('Every endpoint and centre fits the same isotropic 2D projection in every layout', () => {
+test('The common map separates the centres without crossing or clipping any of the paired endpoints', () => {
   for (const [w, h] of [
     [320, 215],
     [350, 349],
     [500, 315],
     [760, 390],
   ]) {
-    const layout = styleLayout(w, h);
-    assert.ok(Math.abs(layout.x(1) - layout.x(0) - (layout.y(0) - layout.y(1))) < 1e-8);
-    for (const [i, c] of layout.centers.entries()) {
-      assert.equal(c.x, layout.x(centers[i][0]));
-      assert.equal(c.y, layout.y(centers[i][1]));
-    }
-    for (const { dots } of samples)
-      for (const { x0, y0, x1, y1 } of dots) {
-        for (const x of [x0, x1]) assert.ok(layout.x(x) > 0 && layout.x(x) < w);
-        for (const y of [y0, y1]) assert.ok(layout.y(y) > 0 && layout.y(y) < h);
+    const original = styleLayout(w, h);
+    const zero = original.project(0, 0);
+    assert.ok(Math.abs(original.project(1, 0).x - zero.x - (zero.y - original.project(0, 1).y)) < 1e-8);
+    for (const spread of [0, 0.3, 0.7, 1]) {
+      const view = styleLayout(w, h, spread);
+      for (const [i, c] of view.centers.entries()) {
+        const pos = view.project(centers[i][0], centers[i][1]);
+        assert.equal(c.x, pos.x);
+        assert.equal(c.y, pos.y);
+        for (let j = 0; j < i; j++) {
+          const d = Math.hypot(view.centers[j].x - c.x, view.centers[j].y - c.y);
+          assert.ok(d > 2 * c.radius);
+          if (spread === 1) {
+            const a = original.centers[i],
+              b = original.centers[j];
+            assert.ok(d > Math.hypot(a.x - b.x, a.y - b.y));
+          }
+        }
       }
+      for (const i of [0, 1]) {
+        const paths = projectedPairs(view, i);
+        assert.equal(paths.length, i ? 3880 : 5342);
+        assert.equal(paths.filter((path) => path.length > 0).length, i ? 2505 : 3316);
+        for (const { from, to, delay, length, d } of paths) {
+          assert.ok(from.x > 0 && from.x < w && from.y > 0 && from.y < h);
+          assert.ok(to.x > 0 && to.x < w && to.y > 0 && to.y < h);
+          assert.equal(length === 0, d.x0 === d.x1 && d.y0 === d.y1);
+          assert.ok(delay >= 0 && delay + 0.16 <= 1);
+        }
+      }
+    }
   }
+});
+test('The radial warp is strictly monotone on every nontrivial pair in the source plane', () => {
+  for (const { dots } of samples)
+    for (const { x0, y0, x1, y1 } of dots) {
+      const a = spreadPoint(x0, y0, 0.65),
+        b = spreadPoint(x1, y1, 0.65);
+      const x = x1 - x0,
+        y = y1 - y0;
+      assert.ok((b.x - a.x) * x + (b.y - a.y) * y + 1e-12 >= x * x + y * y);
+    }
 });
 
 test('A moving request takes the colours of its actual closest centres with a continuous blend', () => {

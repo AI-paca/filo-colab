@@ -94,12 +94,14 @@ function useTimeline(goal: number) {
   return time;
 }
 
-const frame = new URLSearchParams(location.search).get('progress');
+const query = new URLSearchParams(location.search);
+const frame = query.get('progress');
 export function App() {
   const [activeId, setActiveId] = useState(() => steps[initialIndex()].id);
   const currentIndex = steps.findIndex((item) => item.id === activeId);
   const index = currentIndex < 0 ? initialIndex() : currentIndex;
-  const [p, setP] = useState(frame !== null ? clamp(Number(frame) || 0, 0, 1) : reduced.matches ? 1 : 0);
+  const startAt = activeId === 'styles' && query.get('sample') === 'all' ? 0.426 : 0;
+  const [p, setP] = useState(frame !== null ? clamp(Number(frame) || 0, 0, 1) : reduced.matches ? 1 : startAt);
   const [playing, setPlaying] = useState(frame === null && !reduced.matches);
   const [auto, setAuto] = useState(false);
   const [params, setParams] = useState(DEFAULT_REPRO_PARAMS);

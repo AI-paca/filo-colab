@@ -1,6 +1,15 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StylePlanets } from '../three/StylePlanets';
-import { motionColor, styleLayout, styles, styleIndex, samples, type MapLayout } from '../utils/styleMap';
+import {
+  motionColor,
+  styleLayout,
+  styles,
+  styleIndex,
+  samples,
+  projectedPairs,
+  type MapLayout,
+  type MapPairs,
+} from '../utils/styleMap';
 import { approach } from '../data/results.json';
 import { switchExample as example } from '../data/styleDistances.json';
 import { fmt, smoothstep } from '../utils/transitions';
@@ -13,50 +22,126 @@ type Props = { p: number; mode: Mode; second?: boolean; threshold?: number; coun
 type Context = CanvasRenderingContext2D;
 
 function grid(ctx: Context, view: MapLayout) {
-  const { x, y } = view;
   ctx.setLineDash([2, 4]);
   ctx.lineWidth = 1;
   for (let v = -1; v <= 1.25; v += 0.25) {
-    ctx.strokeStyle = v === 0 ? '#7c94a977' : '#7c94a933';
+    ctx.strokeStyle = v === 0 ? '#7c94a95e' : '#7c94a938';
     ctx.beginPath();
-    if (v >= -0.75) {
-      ctx.moveTo(x(v), y(1.04));
-      ctx.lineTo(x(v), y(-1.19));
+    // Sample the original MDS grid through the same lens as the data.
+    for (let j = 0; j <= 100; j++) {
+      const a = view.project(v, mix(-1.19, 1.04, j / 100));
+      if (v >= -0.75) j === 0 ? ctx.moveTo(a.x, a.y) : ctx.lineTo(a.x, a.y);
     }
-    if (v <= 1) {
-      ctx.moveTo(x(-0.82), y(v));
-      ctx.lineTo(x(1.35), y(v));
+    for (let j = 0; j <= 100; j++) {
+      const a = view.project(mix(-0.82, 1.35, j / 100), v);
+      if (v <= 1) j === 0 ? ctx.moveTo(a.x, a.y) : ctx.lineTo(a.x, a.y);
     }
     ctx.stroke();
   }
   ctx.setLineDash([]);
 }
 
-// The cloud never receives random jitter. Equal vectors land on the same
-// pixels. Radius indicates repeated projected positions, not significance.
-function points(ctx: Context, view: MapLayout, s: number, t: number, opacity: number, reference?: number) {
-  if (opacity <= 0) return;
-  const r = Math.min(2.7, Math.max(1.5, view.unit * 0.012));
-  const groups = Array.from({ length: 6 }, () => new Map<number, { x: number; y: number; n: number }>());
-  const moving: { x: number; y: number; dx: number; dy: number; color: string }[] = [];
-  // Stagger short interpolations so unrelated dialogues do not all
-  // collapse towards the middle in a single, artificial third sample.
-  const dots = samples[s].dots;
-  for (let j = 0; j < dots.length; j++) {
-    const d = dots[j];
-    const delay = 0.76 * ((j * 0.61803398875) % 1);
-    const travel = t === 1 || t === 0 ? t : smoothstep(delay, delay + 0.24, t);
+type Path = MapPairs[number];
 
-    const over = reference !== undefined && mix(d.fixed, d.ratio1, reference) > 1;
-    const x = view.x(mix(d.x0, d.x1, travel)),
-      y = view.y(mix(d.y0, d.y1, travel));
-    if (travel > 0 && travel < 1 && (d.x0 !== d.x1 || d.y0 !== d.y1)) {
-      const dx = view.unit * (d.x1 - d.x0),
-        dy = view.unit * (d.y0 - d.y1);
-      const tail = Math.min(0.085, 14 / Math.hypot(dx, dy)) * Math.sin(Math.PI * travel);
-      moving.push({ x, y, dx: dx * tail, dy: dy * tail, color: motionColor(d.start, d.end, travel) });
-      continue;
+// The hue at each end comes from the nearest centre in the original
+// POS13 space. A coincident endpoint never receives a synthetic direction.
+function arrow(ctx: Context, path: Path, t: number, r: number, alpha: number, focus = false) {
+  if (!path.length || t <= 0) return;
+  const { d, from, to, dx, dy, length } = path;
+  const x = from.x + t * dx,
+    y = from.y + t * dy;
+  const origin = styles[d.start][2],
+    destination = styles[d.end][2];
+  const color = motionColor(d.start, d.end, t);
+  if (d.start === d.end) ctx.strokeStyle = origin;
+  else {
+    const grad = ctx.createLinearGradient(from.x, from.y, to.x, to.y);
+    grad.addColorStop(0, origin);
+    grad.addColorStop(1, destination);
+    ctx.strokeStyle = grad;
+  }
+  ctx.globalAlpha = alpha;
+  ctx.lineWidth = r * 0.51;
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y);
+  ctx.lineTo(x, y);
+  if (focus) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,.82)';
+    ctx.lineWidth += 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.stroke();
+  const head = Math.min(length * t * 0.23, r * 1.6);
+  if (head > 0.32) {
+    const ux = dx / length,
+      uy = dy / length;
+    const bx = x - head * ux,
+      by = y - head * uy;
+    ctx.globalAlpha = focus ? alpha : Math.min(1, alpha * 2.25);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx - 2 * ux * head - uy * head, by - 2 * uy * head + ux * head);
+    ctx.lineTo(bx - 1.42 * ux * head, by - 1.42 * uy * head);
+    ctx.lineTo(bx - 2 * ux * head + uy * head, by - 2 * uy * head - ux * head);
+    if (focus) {
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'white';
+      ctx.stroke();
     }
+    ctx.fill();
+  }
+  if (t < 1 || focus) {
+    ctx.globalAlpha = focus ? alpha : Math.min(1, alpha * 3);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, tau);
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (focus) {
+      ctx.lineWidth = 1.7;
+      ctx.strokeStyle = 'white';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(from.x, from.y, r * 0.85, 0, tau);
+      ctx.fillStyle = 'white';
+      ctx.fill();
+      ctx.strokeStyle = origin;
+      ctx.lineWidth = r * 0.4;
+      ctx.stroke();
+    }
+  }
+}
+
+function points(
+  ctx: Context,
+  view: MapLayout,
+  paths: MapPairs,
+  t: number,
+  opacity: number,
+  options: { population?: boolean; reference?: number; focus?: Path } = {},
+) {
+  if (opacity <= 0) return;
+  const { population, reference, focus } = options;
+  const r = Math.min(2.55, Math.max(1.45, view.unit * 0.0125));
+  const groups = Array.from({ length: 6 }, () => new Map<number, { x: number; y: number; n: number }>());
+  const active: { path: Path; travel: number }[] = [];
+  ctx.lineCap = 'round';
+  const density = Math.min(1, view.unit / 166);
+  const tone = opacity * (focus ? 0.2 : 1);
+  for (const path of paths) {
+    const { d, from, to, delay } = path;
+    const travel = path.length && population ? smoothstep(delay, delay + 0.16, t) : 1;
+    if (population && path.length) {
+      if (travel === 1) arrow(ctx, path, 1, r, tone * 0.044 * density);
+      else if (travel > 0) {
+        active.push({ path, travel });
+        continue;
+      }
+    }
+    const over = reference !== undefined && mix(d.fixed, d.ratio1, reference) > 1;
+    const { x, y } = travel === 0 ? from : to;
     const k = Math.round(x * 100) * 1000000 + Math.round(y * 100);
     const group = groups[over ? 5 : travel === 0 ? d.start : d.end];
     const same = group.get(k);
@@ -65,7 +150,7 @@ function points(ctx: Context, view: MapLayout, s: number, t: number, opacity: nu
   }
   for (const [i, g] of groups.entries()) {
     ctx.fillStyle = i === 5 ? outsideColor : styles[i][2];
-    ctx.globalAlpha = opacity * (i === 5 ? 0.89 : 0.73);
+    ctx.globalAlpha = tone * (population ? 0.45 : i === 5 ? 0.89 : 0.73);
     ctx.beginPath();
     for (const { x, y, n } of g.values()) {
       const radius = r * (1 + 0.38 * Math.log2(n));
@@ -74,30 +159,32 @@ function points(ctx: Context, view: MapLayout, s: number, t: number, opacity: nu
     }
     ctx.fill();
   }
-  ctx.lineCap = 'round';
-  ctx.lineWidth = r;
-  for (const { x, y, dx, dy, color } of moving) {
-    ctx.strokeStyle = ctx.fillStyle = color;
-    ctx.globalAlpha = 0.21 * opacity;
-    ctx.beginPath();
-    ctx.moveTo(x - dx, y - dy);
-    ctx.lineTo(x, y);
-    ctx.stroke();
-    ctx.globalAlpha = 0.86 * opacity;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, tau);
-    ctx.fill();
+  for (const { path, travel } of active) {
+    const visibility = 0.075 + 0.14 * Math.sin(travel * Math.PI);
+    arrow(ctx, path, travel, r * 1.02, tone * visibility * density);
   }
+  // Every moving pair has a gradient arrow. Add a contrasting outline
+  // to a regularly spaced subset during travel so a path can be followed.
+  for (const { path, travel } of active) {
+    if (path.accent && !focus)
+      arrow(
+        ctx,
+        path,
+        travel,
+        r * 2.05,
+        tone * smoothstep(0.02, 0.22, travel) * (1 - smoothstep(0.85, 1, travel)),
+        true,
+      );
+  }
+  if (focus) arrow(ctx, focus, 1, r * 2.7, 1, true);
   ctx.globalAlpha = 1;
 }
 
 const exampleProgress = (p: number) => smoothstep(0.02, 0.171, p);
 function single(view: MapLayout, p: number) {
   const [first, , last] = example.map;
-  const sx = view.x(first[0]),
-    sy = view.y(first[1]);
-  const ex = view.x(last[0]),
-    ey = view.y(last[1]);
+  const { x: sx, y: sy } = view.project(first[0], first[1]);
+  const { x: ex, y: ey } = view.project(last[0], last[1]);
   return { sx, sy, ex, ey, move: exampleProgress(p), fade: 1 - smoothstep(0.216, 0.26, p) };
 }
 
@@ -176,13 +263,54 @@ function journey(ctx: Context, view: MapLayout, p: number) {
   ctx.restore();
 }
 
+let selectedScale = true;
+function useMapScale() {
+  const [expanded, setExpanded] = useState(selectedScale);
+  const [amount, setAmount] = useState(+expanded);
+  useLayoutEffect(() => {
+    selectedScale = expanded;
+    if (amount === +expanded) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setAmount(+expanded);
+      return;
+    }
+    const start = performance.now();
+    let frame = 0;
+    const draw = (now: number) => {
+      const u = smoothstep(0, 660, now - start);
+      setAmount(mix(amount, +expanded, u));
+      if (u < 1) frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [expanded]);
+  return { expanded, setExpanded, amount };
+}
+
 function Plot({ p, mode, second, counts }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLCanvasElement>(null);
   const [[w, h], setSize] = useState([0, 0]);
-  const view = useMemo(() => styleLayout(w, h), [w, h]);
+  const { expanded, setExpanded, amount } = useMapScale();
+  const view = useMemo(() => styleLayout(w, h, amount), [w, h, amount]);
+  const paths = useMemo(() => projectedPairs(view, +second), [view, second]);
+  const [cursor, setCursor] = useState<{ x: number; y: number; paths: MapPairs } | null>(null);
+  const sampleMove = Math.min(1, Math.max(0, second ? (p - 0.766) / 0.19 : (p - 0.455) / 0.19));
+  const focus = useMemo(() => {
+    if (mode !== 'all' || !cursor || cursor.paths !== paths || sampleMove !== 1) return;
+    let best: Path | undefined;
+    let distance = 18 ** 2;
+    for (const path of paths) {
+      if (!path.length) continue;
+      const d = (path.to.x - cursor.x) ** 2 + (path.to.y - cursor.y) ** 2;
+      if (d < distance) {
+        best = path;
+        distance = d;
+      }
+    }
+    return best;
+  }, [cursor, mode, paths, sampleMove]);
   const { sx, sy, ex, ey, move, fade: trailOpacity } = single(view, p);
-  const sampleMove = Math.min(1, Math.max(0, second ? (p - 0.77) / 0.145 : (p - 0.46) / 0.149));
   const fade = second
     ? smoothstep(0.73, 0.765, p)
     : smoothstep(0.425, 0.455, p) * (1 - smoothstep(0.69, 0.73, p));
@@ -206,18 +334,27 @@ function Plot({ p, mode, second, counts }: Props) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     grid(ctx, view);
-    if (mode === 'boundary') points(ctx, view, 0, 1, 1, smoothstep(0.23, 0.8, p));
+    if (mode === 'boundary') points(ctx, view, paths, 1, 1, { reference: smoothstep(0.23, 0.8, p) });
     else if (mode === 'example') {
-      points(ctx, view, +second, 1, 0.2);
+      points(ctx, view, paths, 1, 0.2);
       journey(ctx, view, p);
-    } else points(ctx, view, +second, sampleMove, fade);
-  }, [view, p, mode, second, w, h, sampleMove, fade]);
+    } else points(ctx, view, paths, sampleMove, fade, { population: true, focus });
+  }, [view, p, mode, second, w, h, sampleMove, fade, paths, focus]);
+  const inspect = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (mode !== 'all' || e.target !== e.currentTarget || sampleMove !== 1) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setCursor({ x: e.clientX - rect.left, y: e.clientY - rect.top, paths });
+  };
   return (
     <div
       className={'projection' + (mode === 'boundary' ? ' planets' : '')}
       ref={ref}
       data-outside={counts?.[5]}
       data-start={second ? 2 : 1}
+      data-view={expanded ? 'expanded' : 'original'}
+      onPointerMove={inspect}
+      onPointerDown={inspect}
+      onPointerLeave={() => setCursor(null)}
     >
       <canvas ref={layer} className="style-paths" aria-hidden="true" />
       {!!w && (
@@ -226,14 +363,18 @@ function Plot({ p, mode, second, counts }: Props) {
             <>
               <span
                 className="route-tag"
-                style={{ left: sx, top: sy + (view.unit < 140 ? 22 : 28), opacity: trailOpacity }}
+                style={{
+                  left: Math.min(w - 66, sx),
+                  top: sy + (view.unit < 140 ? 22 : 28),
+                  opacity: trailOpacity,
+                }}
               >
                 Первый запрос
               </span>
               <span
                 className="route-tag arrival"
                 style={{
-                  left: ex,
+                  left: Math.max(56, ex),
                   top: ey + (view.unit < 140 ? 22 : -28),
                   opacity: smoothstep(0.7, 1, move),
                 }}
@@ -253,7 +394,19 @@ function Plot({ p, mode, second, counts }: Props) {
           <StylePlanets layout={view} width={w} height={h} />
         </>
       )}
-      <span className="projection-label">Проекция MDS · L₁</span>
+      <div className="projection-toggle" role="group" aria-label="Масштаб карты">
+        <button className="projection-label" aria-pressed={!expanded} onClick={() => setExpanded(false)}>
+          Проекция MDS · L₁
+        </button>
+        <button aria-pressed={expanded} onClick={() => setExpanded(true)}>
+          Раздвинуть центры
+        </button>
+      </div>
+      {focus && (
+        <span className="projection-focus">
+          {styles[focus.d.start][1]} → {styles[focus.d.end][1]}
+        </span>
+      )}
       {mode === 'all' && (
         <span className="projection-phase">
           {sampleMove === 1
