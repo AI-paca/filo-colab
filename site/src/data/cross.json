@@ -1,0 +1,48 @@
+{
+  "n": 473520,
+  "byRole": {
+    "user": {
+      "user": 309871,
+      "mixed": 34907,
+      "context": 15154,
+      "other": 699
+    },
+    "mixed": {
+      "user": 6672,
+      "mixed": 55601,
+      "context": 15058,
+      "other": 3
+    },
+    "context": {
+      "user": 3880,
+      "mixed": 4490,
+      "context": 27161,
+      "other": 24
+    }
+  },
+  "byAgentFlag": {
+    "user": {
+      "usable": 340466,
+      "excluded": 15853,
+      "undecided": 4312
+    },
+    "mixed": {
+      "usable": 61006,
+      "excluded": 15061,
+      "undecided": 1267
+    },
+    "context": {
+      "usable": 8239,
+      "excluded": 27185,
+      "undecided": 131
+    }
+  },
+  "agent": {
+    "user": 320423,
+    "mixed": 94998,
+    "context": 57373,
+    "other": 726
+  },
+  "sameKind": 392633,
+  "sameBoundaries": 360389
+}

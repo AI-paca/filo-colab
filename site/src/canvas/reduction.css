@@ -1,0 +1,292 @@
+.graphic.centered.reduction {
+  --curve: #00796d;
+  --peak: #784796;
+  --core: #b54421;
+  --band: #4285ff;
+  --guide: #c2d3da;
+  gap: clamp(9px, 1.45vh, 16px);
+  max-width: 1020px;
+  color: var(--ink);
+  padding: 0;
+}
+.reduction-numbers {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+.reduction-numbers > div {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.reduction-numbers span,
+.reduction-key :is(button, span) {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 630;
+  white-space: nowrap;
+}
+.reduction-numbers b {
+  font: 630 clamp(26px, 2.5vw, 44px)/1.12 var(--serif);
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+.reduction-numbers > div:nth-child(2) b {
+  color: var(--curve);
+}
+.reduction-numbers > div:last-child b {
+  color: var(--peak);
+}
+.reduction-plot {
+  width: 100%;
+  font: 500 clamp(15px, 1.38vw, 22px)/1.25 var(--serif);
+}
+.reduction-x {
+  text-align: center;
+}
+.reduction-plot svg {
+  width: 100%;
+  display: block;
+  height: clamp(210px, 30vh, 340px);
+  overflow: visible;
+}
+.reduction-plot text {
+  fill: currentColor;
+  font-size: 16px;
+}
+.reduction-grid line {
+  stroke: var(--guide);
+  stroke-width: 1.15;
+}
+.reduction-band rect {
+  fill: var(--band);
+  opacity: 0.17;
+}
+.reduction-band line {
+  stroke: var(--band);
+  stroke-width: 1.25;
+  stroke-dasharray: 6 4;
+}
+.reduction-path {
+  fill: none;
+  stroke: var(--curve);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 3.2;
+}
+.reduction-point {
+  cursor: pointer;
+  outline: none;
+  --point: var(--curve);
+}
+.reduction-marker line {
+  stroke: var(--muted);
+}
+.reduction-marker circle {
+  fill: var(--band);
+  fill-opacity: 0.14;
+  stroke: var(--band);
+  stroke-width: 2;
+}
+.reduction-dot {
+  fill: var(--point);
+}
+.reduction-point.best,
+.reduction-key .best {
+  --point: var(--peak);
+}
+.reduction-point.core,
+.reduction-key .core {
+  --point: var(--core);
+}
+.reduction-point:is(:hover, :focus-visible) .reduction-dot {
+  stroke: var(--point);
+  stroke-width: 4.5;
+  opacity: 1;
+}
+.reduction-point[aria-pressed='true'] text {
+  fill: var(--point);
+  font-weight: 800;
+}
+.reduction-key {
+  display: flex;
+  justify-content: center;
+  gap: clamp(18px, 3vw, 46px);
+}
+.reduction-key :is(button, span) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.reduction-key i {
+  width: 11px;
+  height: 11px;
+  border-radius: 100%;
+  background: var(--point);
+}
+.reduction-key .band {
+  background: var(--band);
+  opacity: 0.58;
+  border-radius: 2px;
+  width: 19px;
+}
+.reduction .caption {
+  max-width: 740px;
+  min-height: 3.2em;
+}
+.reduction .caption b {
+  color: var(--ink);
+}
+@media (max-width: 1100px) {
+  .reduction-numbers > div {
+    flex-direction: column;
+    gap: 3px;
+  }
+  .reduction-numbers span,
+  .reduction-key :is(button, span) {
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px) {
+  .reduction-plot svg {
+    height: clamp(145px, 26vh, 264px);
+  }
+  .reduction-plot text {
+    font-size: 12px;
+  }
+  .reduction-path {
+    stroke-width: 2.4;
+  }
+  .reduction-key {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .reduction-key :is(button, span) {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .reduction-key i {
+    width: 8px;
+    height: 8px;
+  }
+  .reduction-key .band {
+    width: 12px;
+  }
+  .reduction-numbers b {
+    font-size: clamp(21px, 5.9vw, 28px);
+  }
+  .reduction-numbers span {
+    font-size: 12px;
+  }
+  .reduction .caption {
+    min-height: 6.2em;
+  }
+}
+@media (max-height: 720px) and (min-width: 761px) {
+  .reduction-plot svg {
+    height: clamp(160px, 28vh, 206px);
+  }
+  .graphic.centered.reduction {
+    gap: 9px;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .graphic.centered.reduction {
+    --curve: #008b80;
+    --peak: #8e61bf;
+    --core: #ce6031;
+  }
+}
+
+.reduction-operation {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  height: clamp(44px, 7vh, 70px);
+}
+.reduction-loss {
+  width: 100%;
+  text-align: center;
+  font: 600 clamp(21px, 2.3vw, 32px)/1.2 var(--serif);
+  color: var(--muted);
+}
+.reduction-loss b {
+  color: var(--ink);
+}
+.reduction-calc {
+  min-width: 190px;
+  display: grid;
+  gap: 4px;
+}
+.reduction-calc b {
+  font-size: 18px;
+  line-height: 1.25;
+}
+.reduction-calc span {
+  color: var(--core);
+  font-size: 13px;
+  font-weight: 650;
+}
+.reduction-ranks {
+  height: 100%;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  display: block;
+}
+.reduction-comparison {
+  fill: none;
+  stroke-width: 1.8;
+}
+.reduction-comparison line {
+  stroke: var(--core);
+  stroke-dasharray: 4 4;
+}
+.reduction-point.core text {
+  fill: var(--core);
+  font-weight: 800;
+}
+.reduction-key {
+  align-items: center;
+}
+@media (max-width: 760px) {
+  .reduction-operation {
+    flex-direction: column;
+    gap: 8px;
+    justify-content: center;
+    height: 77px;
+  }
+  .reduction-calc {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    align-items: center;
+    min-width: 0;
+  }
+  .reduction-calc b {
+    font-size: 14px;
+  }
+  .reduction-calc span {
+    font-size: 11px;
+  }
+  .reduction-loss {
+    font-size: 18px;
+  }
+  .reduction-numbers span {
+    font-size: 11px;
+  }
+  .reduction .caption {
+    min-height: 5em;
+  }
+}
+@media (max-width: 380px) {
+  .reduction-key :is(button, span) {
+    font-size: 10px;
+  }
+  .reduction-key {
+    gap: 7px;
+  }
+}

@@ -1,0 +1,67 @@
+.app[data-step='results'] .viewport {
+  background-color: #f6f8fb;
+  background-image: radial-gradient(circle, rgba(20, 32, 43, 0.085) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.graphic.verdicts {
+  grid-row: 1 / -1;
+  grid-column: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  margin: auto;
+  container-type: inline-size;
+}
+.verdicts .verdicts-heading {
+  font:
+    750 12px/1.45 'Manrope Variable',
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #0f766e;
+  margin: 0;
+}
+.verdicts .verdicts-settings svg {
+  width: 14px;
+  height: 14px;
+}
+.verdicts .verdicts-settings:hover:not(:disabled) {
+  background: #233547;
+  color: white;
+}
+.verdicts .verdicts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.verdicts-next {
+  font-family: var(--serif);
+  color: inherit;
+  letter-spacing: -0.018em;
+}
+.verdicts .verdicts-grid article p {
+  font-size: 12px;
+}
+.verdicts .verdicts-grid article h3:not(.verdicts-next) {
+  font-size: 14px;
+}
+@container (max-width:845px) {
+  .verdicts .verdicts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:546px) {
+  .verdicts .verdicts-grid {
+    grid-template-columns: 1fr;
+  }
+  .verdicts .verdicts-grid article p {
+    font-size: 13px;
+  }
+  .verdicts .verdicts-grid article h3:not(.verdicts-next) {
+    font-size: 15px;
+  }
+  .verdicts .verdicts-settings {
+    font-size: 12px;
+  }
+}

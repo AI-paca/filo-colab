@@ -1,0 +1,131 @@
+.graphic.h4-story.act-flow {
+  max-width: 1120px;
+  gap: clamp(12px, 2dvh, 25px);
+  font-variant-numeric: tabular-nums;
+}
+.act-samples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5cqw;
+}
+.act-sample {
+  min-width: 0;
+  position: relative;
+}
+.act-sample + .act-sample:before {
+  content: '';
+  position: absolute;
+  left: -2.5cqw;
+  top: 9%;
+  bottom: 3%;
+  border-left: 1px solid var(--rule);
+}
+.act-sample h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font: 650 clamp(20px, 2.5cqw, 31px)/1.24 var(--serif);
+  letter-spacing: -0.034em;
+}
+.act-sample h2 span {
+  color: var(--muted);
+  font:
+    680 clamp(14px, 1.63cqw, 19px)/1.4 'Manrope Variable',
+    sans-serif;
+  letter-spacing: 0;
+}
+.act-sample svg {
+  width: 100%;
+  height: clamp(248px, 43dvh, 405px);
+  display: block;
+  overflow: visible;
+}
+.act-storyline {
+  width: 100%;
+  max-width: 870px;
+  align-self: center;
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.48;
+  color: var(--muted);
+  font-size: clamp(15px, 1.58cqw, 18px);
+  min-height: 3em;
+}
+.act-storyline b {
+  color: var(--teal);
+}
+.act-storyline strong {
+  color: #b14b15;
+}
+@container (max-width:815px) {
+  .act-samples {
+    gap: 3cqw;
+  }
+  .act-sample + .act-sample:before {
+    left: -1.5cqw;
+  }
+  .act-sample h2 {
+    font-size: clamp(16px, 2.6cqw, 22px);
+  }
+  .act-sample h2 span {
+    font-size: 14px;
+  }
+  .act-storyline {
+    font-size: 14px;
+  }
+  .act-sample svg {
+    height: clamp(200px, 32dvh, 315px);
+  }
+}
+@container (max-width:670px) {
+  .act-samples {
+    grid-template-columns: 1fr;
+    gap: 9px;
+    width: min(100%, 450px);
+    align-self: center;
+  }
+  .act-sample + .act-sample:before {
+    display: none;
+  }
+  .act-sample h2 {
+    font-size: clamp(16px, 4.7cqw, 22px);
+  }
+  .act-sample h2 span {
+    font-size: 13px;
+  }
+  .act-sample svg {
+    height: clamp(134px, 20.3dvh, 234px);
+  }
+  .act-storyline {
+    font-size: 13px;
+    line-height: 1.42;
+    min-height: 4.4em;
+  }
+  .act-flow .h4-act-switch button {
+    font-size: clamp(10px, 3.1cqw, 13px);
+    padding: 6px 7px;
+  }
+}
+@media (max-width: 760px), (max-height: 720px) {
+  .graphic.h4-story.act-flow {
+    gap: 9px;
+  }
+}
+@media (max-height: 720px) and (min-width: 761px) {
+  .act-sample svg {
+    height: clamp(190px, 39dvh, 280px);
+  }
+}
+
+.act-label-0 {
+  color: var(--teal);
+}
+.act-label-1 {
+  color: #b14b15;
+}
+.act-label-2 {
+  color: #6049b1;
+}
+.act-label text {
+  fill: currentColor;
+}

@@ -1,0 +1,86 @@
+.graphic.core-search {
+  max-width: 1100px;
+  container-type: inline-size;
+  gap: clamp(10px, 3vh, 28px);
+  padding: 0;
+}
+.core-plots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4%;
+  width: 100%;
+  text-align: center;
+}
+.core-plot h2 {
+  font-size: clamp(19px, 2.24cqw, 29px);
+}
+.core-plot > span {
+  display: block;
+  color: var(--muted);
+  margin: 5px 0;
+  font-size: clamp(12px, 1.42cqw, 16px);
+}
+.core-plot svg {
+  width: 100%;
+  max-height: 36dvh;
+  fill: var(--muted);
+  font: 600 14px 'Manrope Variable';
+  margin: 8px auto 12px;
+}
+.core-plot > b {
+  font-size: clamp(14px, 1.56cqw, 17px);
+}
+.core-plot em {
+  color: #bb590e;
+  margin-left: 10px;
+  font-style: normal;
+}
+.core-search .caption {
+  max-width: 810px;
+}
+@container (max-width:675px) {
+  .core-plots {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .core-plot svg {
+    max-height: 19dvh;
+    margin: 3px auto 4px;
+  }
+  .core-plot h2 {
+    font-size: 16px;
+  }
+  .core-plot > span {
+    margin: 0;
+  }
+  .core-plot > b {
+    font-size: 12px;
+  }
+}
+.core-plots .core-plot h2 {
+  font-size: clamp(17px, 2.08cqw, 24px);
+  letter-spacing: -0.02em;
+}
+.core-search .caption {
+  max-width: 960px;
+  text-wrap: balance;
+  min-height: 3.15em;
+}
+@media (max-width: 650px) {
+  .core-search .caption {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .core-plots {
+    gap: 10px;
+  }
+  .core-plots .core-plot h2 {
+    font-size: 16px;
+  }
+  .core-plots .core-plot svg {
+    max-height: 16.6vh;
+  }
+  .core-search.graphic {
+    gap: 10px;
+  }
+}

@@ -1,0 +1,151 @@
+.bio-demo.graphic {
+  container-type: inline-size;
+}
+
+.bio-demo .switch {
+  max-width: 100%;
+}
+
+.bio-choice.graphic {
+  padding-block: 0;
+  gap: clamp(12px, 2.25vh, 26px);
+}
+
+.choice-body {
+  width: min(98%, 820px);
+  text-align: center;
+  font-size: clamp(13px, 1.75cqw, 16px);
+  line-height: 1.42;
+  color: var(--muted);
+}
+
+.choice-body table {
+  table-layout: fixed;
+  text-align: left;
+  width: 100%;
+}
+
+.choice-body th:first-child {
+  width: 22%;
+}
+.choice-body th,
+.choice-body td {
+  padding-inline: 1.7%;
+  vertical-align: middle;
+}
+.choice-body thead th {
+  vertical-align: bottom;
+  font-size: 0.91em;
+  font-weight: 650;
+}
+.choice-body td,
+.choice-body tbody th {
+  padding-top: clamp(8px, 1.35vh, 16px);
+  font-size: clamp(18px, 2.65cqw, 24px);
+  line-height: 1.24;
+}
+.choice-body tbody tr:first-child {
+  color: #7355d7;
+}
+.choice-body tbody tr:last-child {
+  color: var(--teal);
+}
+.choice-body th svg {
+  margin-left: 0.28em;
+  width: 1.06em;
+  height: 1.06em;
+  display: inline-block;
+  vertical-align: -0.14em;
+  stroke-width: 3;
+}
+.choice-track {
+  margin-top: 0.25em;
+  border-radius: 1em;
+  background: #e0e8eb;
+  overflow: hidden;
+  height: clamp(7px, 1.25vh, 12px);
+}
+.choice-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+}
+.choice-winner {
+  margin: clamp(18px, 3.2vh, 34px) auto 0;
+  color: var(--ink);
+  display: block;
+  font: 640 clamp(19px, 2.95cqw, 26px)/1.19 var(--serif);
+  text-wrap: balance;
+}
+.choice-body > svg {
+  display: block;
+  width: 100%;
+  height: clamp(23px, 4.6vh, 50px);
+  margin: 6px auto 0;
+  color: var(--teal);
+  fill: none;
+  stroke: currentColor;
+}
+.choice-body path {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 2.3;
+}
+.choice-groups {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font-weight: 650;
+  text-wrap: balance;
+}
+.choice-groups b {
+  display: block;
+  color: var(--teal);
+  font: 690 clamp(26px, 4cqw, 38px)/1.18 var(--serif);
+}
+.choice-body p {
+  border-top: 1px solid var(--rule);
+  padding-top: clamp(10px, 1.85vh, 18px);
+  margin-top: clamp(13px, 2.25vh, 20px);
+  text-wrap: balance;
+}
+
+@container (max-width:540px) {
+  .bio-demo .switch button {
+    font:
+      700 11px/1.35 'Manrope Variable',
+      sans-serif;
+    padding: 6px 4px;
+    text-wrap: balance;
+  }
+  .choice-body {
+    width: 100%;
+  }
+  .choice-body td,
+  .choice-body tbody th {
+    font-size: clamp(14px, 4.1cqw, 20px);
+  }
+  .choice-body th:first-child {
+    width: 26%;
+  }
+  .choice-body .choice-groups {
+    column-gap: 10px;
+  }
+  .choice-body thead th {
+    font-size: 11px;
+  }
+}
+@media (max-height: 670px) {
+  .choice-body > svg {
+    height: 20px;
+  }
+  .choice-body .choice-winner {
+    font-size: 19px;
+    margin-top: 14px;
+  }
+  .choice-groups b {
+    font-size: 25px;
+  }
+  .choice-body {
+    font-size: 13px;
+  }
+}

@@ -1,0 +1,165 @@
+.filo-header {
+  height: 56px;
+  font-family:
+    'Plus Jakarta Sans',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  min-width: 0;
+  line-height: 1.5;
+}
+.filo-header nav {
+  scrollbar-width: none;
+}
+.filo-header .text-sm {
+  font-size: 14px;
+}
+.filo-header .text-xs {
+  font-size: 12px;
+  line-height: 16px;
+}
+.filo-header nav button[aria-current]:hover {
+  color: white;
+}
+.filo-header .filo-utilities svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+.filo-header .filo-extra-label {
+  display: none;
+}
+@media (min-width: 1680px), (min-width: 1090px) and (max-width: 1279px) {
+  .filo-header .filo-extra-label {
+    display: inline;
+  }
+}
+@media (min-width: 1280px) and (max-width: 1549px), (max-width: 940px) {
+  .filo-header .filo-tool-label {
+    display: none;
+  }
+}
+@media (min-width: 1280px) and (max-width: 1419px), (min-width: 721px) and (max-width: 849px) {
+  .filo-header {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .filo-header nav button {
+    padding-inline: 6px;
+  }
+  .filo-header .filo-utilities {
+    gap: 5px;
+  }
+  .filo-header .filo-utilities button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 720px) {
+  .filo-header {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .filo-header .filo-name {
+    display: none;
+  }
+  .filo-header .filo-utilities {
+    gap: 4px;
+  }
+  .filo-header .filo-utilities button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 570px) {
+  .filo-header .filo-stage-word {
+    display: none;
+  }
+  .filo-header nav {
+    gap: 1px;
+  }
+  .filo-header nav button {
+    min-width: 26px;
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 360px) {
+  .filo-header {
+    padding-inline: 4px;
+    gap: 3px;
+  }
+  .filo-header .filo-utilities button {
+    padding-inline: 5px;
+  }
+}
+/* The canvas keeps its camera when the checkpoint changes. Other diagrams
+   enter in the direction of travel, driven by the same damped timeline. */
+.app .scene > .scene-title,
+.app .scene > .graphic:not(.corpus) {
+  animation: none;
+  opacity: var(--step-opacity, 1);
+  translate: 0 var(--step-offset, 0);
+}
+.app .layout {
+  display: flex;
+  position: relative;
+  overflow: hidden;
+}
+.layout > .viewport {
+  flex: 1 1 auto;
+  container-type: inline-size;
+}
+.app .scene[data-notes='true'] {
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: clamp(16px, 4cqw, 52px);
+}
+.app .research-context .notes {
+  position: static;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  border: none;
+  gap: 12px;
+}
+.app .open-research {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 12px 8px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  writing-mode: vertical-rl;
+  background: #14202b;
+  color: white;
+  font-size: 11px;
+  letter-spacing: 0.025em;
+  font-weight: 700;
+  border-radius: 12px 0 0 12px;
+  box-shadow: 0 2px 13px #14202b24;
+  z-index: 3;
+}
+.app .open-research:hover {
+  background: #16605f;
+  color: white;
+}
+.open-research svg {
+  width: 15px;
+  height: 15px;
+}
+.open-research svg:first-child {
+  color: #9bcfff;
+}
+@media (max-width: 940px) {
+  .app .open-research {
+    display: none;
+  }
+}
+@container (max-width:980px) {
+  .scene .scene-title h1 {
+    font-size: clamp(27px, 3.8cqw, 35px);
+  }
+  .scene .scene-title p {
+    font-size: 15px;
+  }
+}

@@ -1,0 +1,117 @@
+.graphic.centered.profmap-profiles {
+  max-width: 1080px;
+  padding: 0;
+  gap: clamp(9px, 1.6dvh, 18px);
+  color: var(--ink);
+}
+.profmap-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.3em;
+  font: 640 clamp(18px, 1.9vw, 31px)/1.18 var(--serif);
+  letter-spacing: -0.03em;
+}
+.profmap-steps button {
+  color: var(--muted);
+  position: relative;
+  white-space: nowrap;
+  letter-spacing: inherit;
+}
+.profmap-steps button[aria-pressed='true'] {
+  color: var(--teal);
+}
+.profmap-steps button + button:before {
+  content: '→';
+  position: absolute;
+  left: -1.65em;
+  color: #92a8b4;
+  font-family: system-ui;
+}
+
+.profmap-steps {
+  font-size: clamp(16px, 1.5vw, 24px);
+}
+.profmap-heat {
+  display: block;
+  width: 100%;
+  height: clamp(292px, 49dvh, 610px);
+  color: #17394d;
+  fill: currentColor;
+  font-family: 'Manrope Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.profmap-cell text {
+  pointer-events: none;
+}
+.profmap-cell:hover rect {
+  stroke: #162d4c;
+  stroke-width: 1.5px;
+}
+.profmap-profiles .caption {
+  font-size: clamp(13px, 1.04vw, 16px);
+  max-width: 875px;
+  min-height: 3.2em;
+}
+.profmap-profiles .caption b {
+  color: var(--ink);
+}
+@container (max-width:760px) {
+  .profmap-steps {
+    font-size: clamp(11px, 3.55cqw, 18px);
+    gap: 1.4em;
+  }
+  .profmap-steps button + button:before {
+    left: -1.2em;
+  }
+  .graphic.centered.profmap-profiles {
+    gap: 8px;
+  }
+  .profmap-heat {
+    height: clamp(300px, 46dvh, 420px);
+  }
+  .profmap-profiles .caption {
+    font-size: 12px;
+    line-height: 1.4;
+    min-height: 4.3em;
+  }
+}
+@container (max-width:355px) {
+  .profmap-heat {
+    height: clamp(249px, 37.5dvh, 310px);
+  }
+  .profmap-profiles .caption {
+    font-size: 11px;
+  }
+}
+@media (max-height: 740px) and (min-width: 761px) {
+  .profmap-heat {
+    height: clamp(245px, 45dvh, 334px);
+  }
+  .graphic.centered.profmap-profiles {
+    gap: 8px;
+  }
+}
+.profmap-rhos {
+  width: 100%;
+  margin: 10px 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.profmap-rhos td,
+.profmap-rhos th {
+  padding: 5px 3px;
+  text-align: right;
+}
+.profmap-rhos td:first-child,
+.profmap-rhos th:first-child {
+  text-align: left;
+  width: 54%;
+}
+.profmap-rhos td {
+  border-top: 1px solid var(--rule);
+}
+.profmap-rhos small {
+  display: block;
+  white-space: nowrap;
+}

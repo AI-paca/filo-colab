@@ -1,0 +1,236 @@
+{
+  "short": [
+    {
+      "word": "переведи",
+      "hits": [
+        "b_impr",
+        "cnt_impr_perf",
+        "cnt_verb_2p",
+        "cnt_verb_actv",
+        "cnt_verb_conj1",
+        "cnt_verb_impr",
+        "cnt_verb_impr_sing",
+        "cnt_verb_perf",
+        "cnt_verb_sing",
+        "cnt_verb_tran"
+      ]
+    },
+    {
+      "word": "на",
+      "hits": [
+        "b_prep"
+      ]
+    },
+    {
+      "word": "русский",
+      "hits": [
+        "b_adj_full",
+        "cnt_adj_accs",
+        "cnt_adj_all",
+        "cnt_adj_masc",
+        "cnt_adj_rel",
+        "cnt_adj_sing"
+      ]
+    },
+    {
+      "word": "-",
+      "hits": [
+        "raw_punctuation"
+      ]
+    },
+    {
+      "word": "a",
+      "hits": []
+    },
+    {
+      "word": "breakup",
+      "hits": []
+    },
+    {
+      "word": "was",
+      "hits": []
+    },
+    {
+      "word": "inevitable",
+      "hits": []
+    }
+  ],
+  "long": [
+    {
+      "word": "поправь",
+      "hits": [
+        "b_other_ru",
+        "cnt_verb_actv",
+        "cnt_verb_conj2",
+        "cnt_verb_indc",
+        "cnt_verb_perf",
+        "cnt_verb_sing",
+        "cnt_verb_tran"
+      ]
+    },
+    {
+      "word": "грамматику",
+      "hits": [
+        "b_noun_accs",
+        "cnt_noun_accs",
+        "cnt_noun_femn",
+        "cnt_noun_inan",
+        "cnt_noun_sing"
+      ]
+    },
+    {
+      "word": ":",
+      "hits": [
+        "raw_punctuation",
+        "raw_colon"
+      ]
+    },
+    {
+      "word": "самый",
+      "hits": [
+        "b_adj_full",
+        "cnt_adj_all",
+        "cnt_adj_masc",
+        "cnt_adj_nomn",
+        "cnt_adj_rel",
+        "cnt_adj_sing"
+      ]
+    },
+    {
+      "word": "прекрасный",
+      "hits": [
+        "b_adj_full",
+        "cnt_adj_all",
+        "cnt_adj_masc",
+        "cnt_adj_nomn",
+        "cnt_adj_qual",
+        "cnt_adj_sing"
+      ]
+    },
+    {
+      "word": "в",
+      "hits": [
+        "b_prep"
+      ]
+    },
+    {
+      "word": "мире",
+      "hits": [
+        "b_noun_loct",
+        "cnt_noun_inan",
+        "cnt_noun_loct",
+        "cnt_noun_masc",
+        "cnt_noun_sing"
+      ]
+    },
+    {
+      "word": "человек",
+      "hits": [
+        "b_noun_nomn",
+        "cnt_noun_anim",
+        "cnt_noun_masc",
+        "cnt_noun_nomn",
+        "cnt_noun_sing"
+      ]
+    },
+    {
+      "word": "бегает",
+      "hits": [
+        "b_indc_pres_futr",
+        "cnt_verb_3p",
+        "cnt_verb_actv",
+        "cnt_verb_conj1",
+        "cnt_verb_impf",
+        "cnt_verb_indc",
+        "cnt_verb_intr",
+        "cnt_verb_pres",
+        "cnt_verb_sing"
+      ]
+    },
+    {
+      "word": "с",
+      "hits": [
+        "b_prep"
+      ]
+    },
+    {
+      "word": "ножницами",
+      "hits": [
+        "b_noun_ablt",
+        "cnt_noun_ablt",
+        "cnt_noun_inan",
+        "cnt_noun_plur"
+      ]
+    },
+    {
+      "word": "чтобы",
+      "hits": [
+        "b_conj"
+      ]
+    },
+    {
+      "word": "многомиллиардная",
+      "hits": [
+        "b_adj_full",
+        "cnt_adj_all",
+        "cnt_adj_femn",
+        "cnt_adj_nomn",
+        "cnt_adj_rel",
+        "cnt_adj_sing"
+      ]
+    },
+    {
+      "word": "корпорация",
+      "hits": [
+        "b_noun_nomn",
+        "cnt_noun_femn",
+        "cnt_noun_inan",
+        "cnt_noun_nomn",
+        "cnt_noun_sing"
+      ]
+    },
+    {
+      "word": "не",
+      "hits": [
+        "b_prcl",
+        "cnt_prcl_neg"
+      ]
+    },
+    {
+      "word": "тратилась",
+      "hits": [
+        "b_indc_past",
+        "cnt_verb_conj2",
+        "cnt_verb_impf",
+        "cnt_verb_indc",
+        "cnt_verb_intr",
+        "cnt_verb_past",
+        "cnt_verb_refl",
+        "cnt_verb_sing"
+      ]
+    },
+    {
+      "word": "на",
+      "hits": [
+        "b_prep"
+      ]
+    },
+    {
+      "word": "дезинфекторов",
+      "hits": [
+        "b_noun_gent",
+        "cnt_noun_gent",
+        "cnt_noun_inan",
+        "cnt_noun_masc",
+        "cnt_noun_plur"
+      ]
+    },
+    {
+      "word": ".",
+      "hits": [
+        "raw_punctuation",
+        "raw_period"
+      ]
+    }
+  ]
+}

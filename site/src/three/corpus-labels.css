@@ -1,0 +1,87 @@
+/* Keep labels legible when a browser extension changes the page to dark. */
+.corpus .whitespace-nowrap[data-group-label='vault'],
+.corpus .whitespace-nowrap[data-group-label='clean'] {
+  font-size: 13px;
+  gap: 7px;
+  padding: 6px 10px;
+  background-color: #fff;
+  border-color: #8ccbb2;
+}
+.corpus .whitespace-nowrap[data-group-label='vault'] {
+  border-color: #9a86ee;
+}
+.corpus :is([data-group-label='vault'], [data-group-label='clean']) span:last-child {
+  font-size: inherit;
+  font-weight: 700;
+  color: #25354a;
+}
+@media (max-width: 760px) {
+  .corpus .whitespace-nowrap[data-group-label='vault'],
+  .corpus .whitespace-nowrap[data-group-label='clean'] {
+    font-size: 11px;
+    padding: 5px 7px;
+    gap: 5px;
+  }
+}
+.corpus [data-id^='g_'].whitespace-nowrap {
+  font-size: clamp(10px, 0.84vw, 14px);
+  padding: 4px 7px;
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-width: 111px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.22;
+  box-shadow: 0 2px 9px #12233422;
+}
+.corpus [data-id^='g_'] span:first-child {
+  display: none;
+}
+.corpus [data-id^='g_'] span:nth-child(2) {
+  font-weight: 750;
+}
+.corpus [data-id^='g_'] span:last-child {
+  font-size: 11px;
+  line-height: 1.2;
+}
+.corpus [data-id^='cluster_'].whitespace-nowrap {
+  font-size: 13px;
+  font-weight: 760;
+  gap: 6px;
+}
+.corpus [data-id^='cluster_'] span:last-child {
+  font-size: inherit;
+  font-weight: 720;
+}
+@media (max-width: 900px) {
+  .corpus [data-id^='g_'].whitespace-nowrap {
+    font-size: 10px;
+    max-width: 78px;
+    padding: 3px 4px;
+  }
+  .corpus [data-id^='cluster_'].whitespace-nowrap {
+    font-size: 10px;
+    gap: 3px;
+  }
+}
+@media (max-width: 580px) {
+  .corpus [data-id^='g_'].whitespace-nowrap {
+    font-size: 9px;
+    max-width: 65px;
+    padding: 2px;
+  }
+  .corpus [data-id^='g_'] span:last-child {
+    display: none;
+  }
+  .corpus [data-id^='cluster_'].whitespace-nowrap {
+    flex-direction: column;
+    gap: 0;
+    font-size: 9px;
+    padding: 2px 4px;
+  }
+  .corpus [data-id^='cluster_'] span:first-child {
+    display: none;
+  }
+}
