@@ -1,20 +1,8 @@
 """Record per-turn FastText evidence while preserving short and mixed-language inputs."""
 
-import hashlib
 import re
-from pathlib import Path
-
-import pyarrow as pa
 
 LID176_SHA256 = "7e69ec5451bc261cc7844e49e4792a85d7f09c06789ec800fc4a44aec362764e"
-SCHEMA = pa.schema(
-    [
-        ("record_id", pa.string()),
-        ("turn_lang", pa.string()),
-        ("turn_lang_score", pa.float64()),
-        ("turn_lang_status", pa.string()),
-    ]
-)
 
 
 def classify(labels, scores, word_count):
@@ -49,9 +37,9 @@ def interior_ru(model, raw):
     return False
 
 
-def score_batch(model, batch):
+def score_batch(model, texts):
     inputs, slices = [], []
-    texts = batch.column("text_raw").to_pylist()
+
     for text in texts:
         lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
         start = len(inputs)
@@ -67,29 +55,4 @@ def score_batch(model, batch):
         (lang, prob, "ru_interior" if status == "non_ru" and interior_ru(model, raw) else status)
         for raw, (lang, prob, status) in zip(texts, result, strict=True)
     ]
-    languages, probabilities, statuses = zip(*result)
-    return pa.RecordBatch.from_arrays(
-        [batch.column("record_id"), pa.array(languages), pa.array(probabilities), pa.array(statuses)],
-        schema=SCHEMA,
-    )
-
-
-def language_evidence(db, path, table="turns"):
-    if path is None:
-        db.sql("""create or replace temp table languages as select record_id,NULL::varchar turn_lang,
-            NULL::double turn_lang_score,'uncertain' turn_lang_status,'unavailable' model_sha256 from turns""")
-        return
-    import fasttext
-
-    with Path(path).open("rb") as stream:
-        sha = hashlib.file_digest(stream, "sha256").hexdigest()
-    if Path(path).name == "lid.176.bin" and sha != LID176_SHA256:
-        raise ValueError("lid.176.bin differs from the pinned FastText model")
-    model = fasttext.load_model(str(path))
-    reader = db.table(table).project("record_id,text_raw").fetch_arrow_reader(1024)
-    scores = pa.Table.from_batches([score_batch(model, batch) for batch in reader], schema=SCHEMA)
-    db.register("language_scores", scores)
-    db.execute(
-        "create or replace temp table languages as select *, ? model_sha256 from language_scores", [sha]
-    )
-    db.unregister("language_scores")
+    return [status for _, _, status in result]

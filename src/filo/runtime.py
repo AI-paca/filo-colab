@@ -56,3 +56,9 @@ def accelerator():
     print(f"Потоков CPU · {CPU}   Память · {RAM_MB} МиБ")
     print("PyTorch и Stanza ·", torch.cuda.get_device_name(0) if cuda else "CPU", "· CatBoost ·", device)
     return device
+
+
+def torch_device():
+    import torch
+
+    return "cuda" if torch.cuda.is_available() else "cpu"
