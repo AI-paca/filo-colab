@@ -167,7 +167,8 @@ function StyleApproach(props: SceneProps) {
   const seekMap = (many: boolean, fromSecond: boolean) => {
     const end = many ? (fromSecond ? 1 : 0.656) : fromSecond ? 0.345 : 0.193;
     const begin = many ? (fromSecond ? 0.731 : 0.426) : fromSecond ? 0.238 : 0;
-    transition(end, many === all ? p : begin);
+    // Replaying the first pair always moves from the first request to the last.
+    transition(end, !many && !fromSecond ? 0 : many === all ? p : begin);
   };
   return (
     <>
@@ -189,8 +190,14 @@ function StyleApproach(props: SceneProps) {
           {all ? (
             <span>Точки — реплики. Цвет показывает ближайший стиль.</span>
           ) : (
-            <span>
-              Один диалог на фоне выборки. Сравниваем {second ? 'второй' : 'первый'} и последний ходы.
+            <span className="trajectory-legend">
+              {second ? (
+                'Второй и последний запросы совпадают на карте.'
+              ) : (
+                <>
+                  Художественный <i aria-hidden="true" /> Деловой
+                </>
+              )}
             </span>
           )}
         </div>
@@ -387,8 +394,8 @@ function StyleApproach(props: SceneProps) {
         )}
         <MapMethod />
         <p>
-          Движение соединяет два измеренных положения. Промежуточные ходы не восстанавливаем. Выборки с
-          первого и второго хода показываем по очереди.
+          Градиент соединяет цвета ближайших стилей в двух измеренных положениях. Промежуточные ходы не
+          восстанавливаем. Выборки с первого и второго хода показываем по очереди.
         </p>
         <h3>Доля без сближения</h3>
         <Bars

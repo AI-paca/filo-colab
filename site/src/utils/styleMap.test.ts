@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coverage, samples, styles, styleLayout } from './styleMap';
+import { motionColor, coverage, samples, styles, styleLayout } from './styleMap';
 import { approach, nearest } from '../data/results.json';
 import { centers, crossing, switchExample } from '../data/styleDistances.json';
 
@@ -72,4 +72,14 @@ test('Every endpoint and centre fits the same isotropic 2D projection in every l
         for (const y of [y0, y1]) assert.ok(layout.y(y) > 0 && layout.y(y) < h);
       }
   }
+});
+
+test('A moving request takes the colours of its actual closest centres with a continuous blend', () => {
+  const [a, b, last] = switchExample.nearest;
+  assert.equal(motionColor(a, last, 0), styles[a][2]);
+  assert.equal(motionColor(a, last, 1), styles[last][2]);
+  assert.equal(motionColor(b, last, 0.5), styles[b][2]);
+  const frames = Array.from({ length: 11 }, (_, i) => motionColor(a, last, i / 10));
+  assert.equal(new Set(frames).size, 11);
+  assert.equal(motionColor(a, last, 0.5), motionColor(last, a, 0.5));
 });

@@ -4,6 +4,17 @@ import { styleKeys } from '../data/styles';
 // IDs are the positions in register_comparison.h5.STYLES.
 export const styles = [styleKeys[0], styleKeys[2], styleKeys[1], styleKeys[4], styleKeys[3]] as const;
 export const styleIndex = [0, 3, 4, 1, 2];
+const rgb = styles.map(([, , hex]) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+
+// Use the same sRGB interpolation as the gradient along the projected segment.
+// Intermediate colours are frames of the animation, not extra classifications.
+export function motionColor(start: number, end: number, t: number) {
+  if (t <= 0 || start === end) return styles[start][2];
+  if (t >= 1) return styles[end][2];
+  const channels = rgb[start].map((v, i) => Math.round(v + (rgb[end][i] - v) * t));
+  return 'rgb(' + channels.join(',') + ')';
+}
+
 export const samples = pairs.map((rows) => {
   const matrix = styles.map(() => styles.map(() => 0));
   let switched = 0;

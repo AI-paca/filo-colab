@@ -25,6 +25,27 @@
   font-size: clamp(12px, 1.26cqw, 15px);
 }
 
+.trajectory-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85em;
+}
+.trajectory-legend i {
+  position: relative;
+  width: clamp(42px, 8cqw, 96px);
+  height: 5px;
+  border-radius: 5px;
+  background: linear-gradient(to right, #7355ff, #00ac90);
+}
+.trajectory-legend i::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: -3px;
+  border-left: 9px solid #00ac90;
+  border-block: 6px solid transparent;
+}
 .style-legend .outer-key::before {
   content: '';
   display: inline-block;
@@ -96,6 +117,7 @@
     0 3px 6px #0f233340;
 }
 .route-tag {
+  z-index: 2;
   position: absolute;
   transform: translate(-55%, -50%);
   white-space: nowrap;
@@ -370,10 +392,10 @@
     font-size: 12px;
   }
   .route-tag {
-    transform: translate(-76%, -50%);
+    transform: translate(-65%, -50%);
   }
   .route-tag.arrival {
-    transform: translate(-9%, -50%);
+    transform: translate(-28%, -50%);
   }
   .projection-phase,
   .projection-label {

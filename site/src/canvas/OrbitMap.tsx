@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StylePlanets } from '../three/StylePlanets';
-import { styleLayout, styles, styleIndex, samples, type MapLayout } from '../utils/styleMap';
+import { motionColor, styleLayout, styles, styleIndex, samples, type MapLayout } from '../utils/styleMap';
 import { approach } from '../data/results.json';
 import { switchExample as example } from '../data/styleDistances.json';
 import { fmt, smoothstep } from '../utils/transitions';
@@ -38,6 +38,7 @@ function points(ctx: Context, view: MapLayout, s: number, t: number, opacity: nu
   if (opacity <= 0) return;
   const r = Math.min(2.7, Math.max(1.5, view.unit * 0.012));
   const groups = Array.from({ length: 6 }, () => new Map<number, { x: number; y: number; n: number }>());
+  const moving: { x: number; y: number; dx: number; dy: number; color: string }[] = [];
   // Stagger short interpolations so unrelated dialogues do not all
   // collapse towards the middle in a single, artificial third sample.
   const dots = samples[s].dots;
@@ -49,8 +50,15 @@ function points(ctx: Context, view: MapLayout, s: number, t: number, opacity: nu
     const over = reference !== undefined && mix(d.fixed, d.ratio1, reference) > 1;
     const x = view.x(mix(d.x0, d.x1, travel)),
       y = view.y(mix(d.y0, d.y1, travel));
+    if (travel > 0 && travel < 1 && (d.x0 !== d.x1 || d.y0 !== d.y1)) {
+      const dx = view.unit * (d.x1 - d.x0),
+        dy = view.unit * (d.y0 - d.y1);
+      const tail = Math.min(0.085, 14 / Math.hypot(dx, dy)) * Math.sin(Math.PI * travel);
+      moving.push({ x, y, dx: dx * tail, dy: dy * tail, color: motionColor(d.start, d.end, travel) });
+      continue;
+    }
     const k = Math.round(x * 100) * 1000000 + Math.round(y * 100);
-    const group = groups[over ? 5 : travel < 0.5 ? d.start : d.end];
+    const group = groups[over ? 5 : travel === 0 ? d.start : d.end];
     const same = group.get(k);
     if (same) same.n++;
     else group.set(k, { x, y, n: 1 });
@@ -66,59 +74,106 @@ function points(ctx: Context, view: MapLayout, s: number, t: number, opacity: nu
     }
     ctx.fill();
   }
+  ctx.lineCap = 'round';
+  ctx.lineWidth = r;
+  for (const { x, y, dx, dy, color } of moving) {
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.globalAlpha = 0.21 * opacity;
+    ctx.beginPath();
+    ctx.moveTo(x - dx, y - dy);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.globalAlpha = 0.86 * opacity;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, tau);
+    ctx.fill();
+  }
   ctx.globalAlpha = 1;
 }
 
+const exampleProgress = (p: number) => smoothstep(0.02, 0.171, p);
 function single(view: MapLayout, p: number) {
-  const [first, next, last] = example.map;
-  const swap = smoothstep(0.207, 0.282, p);
-  const sx = view.x(mix(first[0], next[0], swap)),
-    sy = view.y(mix(first[1], next[1], swap));
+  const [first, , last] = example.map;
+  const sx = view.x(first[0]),
+    sy = view.y(first[1]);
   const ex = view.x(last[0]),
     ey = view.y(last[1]);
-  return { sx, sy, ex, ey, swap, move: smoothstep(0.025, 0.16, p) };
+  return { sx, sy, ex, ey, move: exampleProgress(p), fade: 1 - smoothstep(0.216, 0.26, p) };
 }
 
 function journey(ctx: Context, view: MapLayout, p: number) {
-  const { sx, sy, ex, ey, move, swap } = single(view, p);
-  const ax = mix(sx, ex, move),
-    ay = mix(sy, ey, move);
-  const radius = Math.max(4, view.unit * 0.037);
-  const fg = styles[0][2],
-    bg = styles[2][2];
-  const grad = ctx.createLinearGradient(sx, sy, ex, ey);
-  grad.addColorStop(0, bg);
-  grad.addColorStop(1, fg);
+  const { sx, sy, ex, ey, move, fade } = single(view, p);
+  const x = mix(sx, ex, move),
+    y = mix(sy, ey, move);
+  const r = Math.max(6, Math.min(14, view.unit * 0.065));
+  const [first, , last] = example.nearest;
+  const origin = styles[first][2];
+  const destination = styles[last][2];
+  const tone = motionColor(first, last, move);
+  const direction = Math.atan2(ey - sy, ex - sx);
+  const length = Math.hypot(x - sx, y - sy);
+  const gradient = ctx.createLinearGradient(sx, sy, ex, ey);
+  gradient.addColorStop(0, origin);
+  gradient.addColorStop(1, destination);
+
+  // The only two observations are the ends of the segment. The point
+  // reveals the gradient as it travels, leaving a hollow origin behind.
+  ctx.save();
+  ctx.globalAlpha = fade;
   ctx.lineCap = 'round';
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = grad;
+  ctx.lineJoin = 'round';
   ctx.beginPath();
   ctx.moveTo(sx, sy);
-  ctx.lineTo(ax, ay);
+  ctx.lineTo(x, y);
+  ctx.lineWidth = r * 0.86;
+  ctx.strokeStyle = 'rgba(255,255,255,.77)';
+  ctx.stroke();
+  ctx.lineWidth = r * 0.55;
+  ctx.strokeStyle = gradient;
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(sx, sy, radius, 0, tau);
-  ctx.strokeStyle = swap > 0.5 ? fg : bg;
+  ctx.arc(sx, sy, r * 0.68, 0, tau);
   ctx.fillStyle = '#fff';
   ctx.fill();
+  ctx.lineWidth = r * 0.28;
+  ctx.strokeStyle = origin;
   ctx.stroke();
-  if (Math.hypot(sx - ax, sy - ay) > radius * 2) {
-    ctx.save();
-    ctx.translate(ax, ay);
-    ctx.rotate(Math.atan2(ey - sy, ex - sx));
+  // Keep a visible directional head just behind the travelling point.
+  if (length > r * 3) {
+    ctx.translate(x, y);
+    ctx.rotate(direction);
+    ctx.globalAlpha *= smoothstep(3, 5, length / r);
     ctx.beginPath();
-    ctx.moveTo(-radius * 1.4, -radius);
-    ctx.lineTo(0, 0);
-    ctx.lineTo(-radius * 1.4, radius);
-    ctx.strokeStyle = fg;
+    ctx.moveTo(-1.25 * r, 0);
+    ctx.lineTo(-3.35 * r, -1.13 * r);
+    ctx.lineTo(-2.84 * r, 0);
+    ctx.lineTo(-3.35 * r, 1.13 * r);
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(255,255,255,.9)';
+    ctx.lineWidth = r * 0.15;
     ctx.stroke();
-    ctx.restore();
-  } else if (swap > 0.5) {
-    ctx.fillStyle = fg;
-    ctx.beginPath();
-    ctx.arc(sx, sy, radius * 0.55, 0, tau);
+    ctx.fillStyle = tone;
     ctx.fill();
   }
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(x, y);
+  const ball = ctx.createRadialGradient(-r * 0.35, -r * 0.45, 0, 0, 0, r);
+  ball.addColorStop(0, '#ffffff');
+  ball.addColorStop(0.52, tone);
+  ball.addColorStop(1, tone);
+  ctx.shadowColor = tone;
+  ctx.shadowBlur = r * 1.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, tau);
+  ctx.fillStyle = ball;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'white';
+  ctx.lineWidth = Math.max(1.6, r * 0.18);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function Plot({ p, mode, second, counts }: Props) {
@@ -126,7 +181,7 @@ function Plot({ p, mode, second, counts }: Props) {
   const layer = useRef<HTMLCanvasElement>(null);
   const [[w, h], setSize] = useState([0, 0]);
   const view = useMemo(() => styleLayout(w, h), [w, h]);
-  const { sx, sy, ex, ey, move, swap } = single(view, p);
+  const { sx, sy, ex, ey, move, fade: trailOpacity } = single(view, p);
   const sampleMove = Math.min(1, Math.max(0, second ? (p - 0.77) / 0.145 : (p - 0.46) / 0.149));
   const fade = second
     ? smoothstep(0.73, 0.765, p)
@@ -169,11 +224,21 @@ function Plot({ p, mode, second, counts }: Props) {
         <>
           {mode === 'example' && (
             <>
-              <span className="route-tag" style={{ left: sx, top: sy + 22, opacity: 1 - swap }}>
-                Первый ход
+              <span
+                className="route-tag"
+                style={{ left: sx, top: sy + (view.unit < 140 ? 22 : 28), opacity: trailOpacity }}
+              >
+                Первый запрос
               </span>
-              <span className="route-tag arrival" style={{ left: ex, top: ey - 23, opacity: move }}>
-                {second ? 'Второй и последний' : 'Последний ход'}
+              <span
+                className="route-tag arrival"
+                style={{
+                  left: ex,
+                  top: ey + (view.unit < 140 ? 22 : -28),
+                  opacity: smoothstep(0.7, 1, move),
+                }}
+              >
+                {second ? 'Второй и последний' : 'Последний запрос'}
               </span>
             </>
           )}
@@ -205,7 +270,7 @@ export function OrbitMap({ p, mode, second = false, threshold = 0.05, counts }: 
     all = mode === 'all';
   const data = approach[+second];
   const total = samples[0].dots.length;
-  const progress = mode === 'example' ? smoothstep(0.025, 0.16, p) : 1;
+  const progress = mode === 'example' ? exampleProgress(p) : 1;
   const from = +second;
   const delta = (i: number) => {
     const row = data[styles[i][0]];
@@ -248,7 +313,7 @@ export function OrbitMap({ p, mode, second = false, threshold = 0.05, counts }: 
               className="style-world"
               data-significant={pass}
               data-count={all ? stats.count : undefined}
-              data-best={mode === 'example' && i === 0 && progress > 0.7 && !second}
+              data-best={mode === 'example' && i === example.nearest[2] && progress > 0.7 && !second}
               data-out={out}
             >
               <strong>
