@@ -355,7 +355,7 @@ def shared_ranks(screens):
     return [dict(rank=i, **r) for i, r in enumerate(records, 1)]
 
 
-def prefix_sets(corpus, minimum, alpha):
+def prefix_statistics(corpus, minimum):
     """Update paired signs only for dialogues that acquired a word at this length."""
     n, width = len(corpus.first), len(corpus.keys)
     left, right = corpus.first, corpus.last
@@ -378,8 +378,13 @@ def prefix_sets(corpus, minimum, alpha):
         down += (current < 0).sum(axis=0) - (previous < 0).sum(axis=0)
         signs[idx] = current
         if t >= minimum:
-            _, q = sign_probabilities_bh(up, down)
-            yield frozenset(k for k, value in zip(corpus.keys, q, strict=True) if value < alpha)
+            p, q = sign_probabilities_bh(up, down)
+            yield t, up.copy(), down.copy(), p, q
+
+
+def prefix_sets(corpus, minimum, alpha):
+    for _, _, _, _, q in prefix_statistics(corpus, minimum):
+        yield frozenset(k for k, value in zip(corpus.keys, q, strict=True) if value < alpha)
 
 
 def choose_t(comparisons, screens, minimum, alpha):

@@ -44,6 +44,10 @@
   font-size: clamp(18px, 2.65cqw, 24px);
   line-height: 1.24;
 }
+.choice-body .choice-phi {
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
 .choice-body tbody tr:first-child {
   color: #7355d7;
 }
@@ -125,7 +129,15 @@
     font-size: clamp(14px, 4.1cqw, 20px);
   }
   .choice-body th:first-child {
-    width: 26%;
+    width: 23%;
+  }
+  .choice-body td,
+  .choice-body th {
+    padding-inline: 0.6%;
+  }
+  .choice-body th svg {
+    width: 0.8em;
+    margin-left: 0.07em;
   }
   .choice-body .choice-groups {
     column-gap: 10px;

@@ -72,6 +72,20 @@ def tested(rows):
     return [r for r in rows if r["target"] in h5.STYLES and r["p_fdr"] is not None]
 
 
+def outside_styles(row):
+    """Последние ходы одной выборки при двух способах задать 95-й процентиль."""
+    if row["scope"] != "equal_length" or row["length_n"] != row["n"]:
+        raise ValueError("Для сравнения границ нужны одни и те же пары равной длины")
+    n = row["length_n"]
+    rows = []
+    for key, label in [("fixed", f"По {CHUNK_WORDS} слов"), ("length", "По длине реплики")]:
+        count = row[f"{key}_outside_last"]
+        if count is None or not 0 <= count <= n:
+            raise ValueError("Проверьте калибровку расстояний H5")
+        rows.append(dict(reference=label, n=n, outside=count, pct=100 * count / n if n else None))
+    return rows
+
+
 def verify(result):
     """Cross-check unconditional reversal cells against exact discordant-pair tests."""
     for window in WINDOWS:

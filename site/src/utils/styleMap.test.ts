@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { motionColor, coverage, samples, styles, styleLayout, spreadPoint, projectedPairs } from './styleMap';
+import {
+  motionColor,
+  coverage,
+  samples,
+  styles,
+  styleLayout,
+  projectedPairs,
+  pearsonChi2,
+  expectedCount,
+  significantStyles,
+  fictionGains,
+} from './styleMap';
 import { approach, nearest, paired } from '../data/results.json';
 import { centers, crossing, switchExample } from '../data/styleDistances.json';
 
@@ -41,6 +52,43 @@ test('Nearest-centre transitions and maximum gains remain separate for both star
   );
 });
 
+test('Fiction gains exceed the reversal background while the last replies remain inside the five regions', () => {
+  const i = styles.findIndex(([key]) => key === 'ref_fiction');
+  const fiction = approach[0].ref_fiction;
+  const pairs = samples[0].dots.filter((d) => d.gain === i);
+  assert.equal(pairs.length, fiction.count);
+  assert.equal(fiction.count, 796);
+  assert.equal(expectedCount(fiction), 710);
+  assert.equal(expectedCount(approach[0].ref_business), 980.5);
+  assert.deepEqual(fictionGains, pairs);
+  assert.equal(coverage(0, fictionGains)[5], 601);
+  assert.deepEqual(coverage(1, fictionGains), [59, 138, 398, 49, 152, 0]);
+  for (const layout of [0, 1]) {
+    const paths = projectedPairs(styleLayout(480, 360, layout), fictionGains);
+    assert.equal(paths.length, fiction.count);
+    assert.ok(paths.every(({ d }) => d.mask1 !== 0 && d.ratio1 <= 1 && d.gain === i));
+  }
+  assert.ok(pairs.some((d) => d.end !== i));
+  assert.ok(fiction.q < 0.001);
+  assert.deepEqual(significantStyles(0.05), [4, 0]);
+  assert.deepEqual(significantStyles(0), [0, 0]);
+  assert.deepEqual(
+    samples.map((s) => s.switchedInside),
+    [2085, 1585],
+  );
+});
+
+test('Nearest-style independence agrees with style_independence.csv for POS13, L1, equal_length', () => {
+  assert.ok(Math.abs(pearsonChi2(samples[0].matrix) - 5085.887112242359) < 1e-8);
+  assert.equal(
+    pearsonChi2([
+      [1, 2],
+      [2, 4],
+    ]),
+    0,
+  );
+});
+
 test('The four-word example uses the same measured positions in the two samples', () => {
   assert.equal(switchExample.words, 4);
   assert.deepEqual(switchExample.nearest, [2, 0, 0]);
@@ -61,12 +109,12 @@ test('The common map separates the centres without crossing or clipping any of t
     [760, 390],
   ]) {
     const original = styleLayout(w, h);
-    const zero = original.project(0, 0);
-    assert.ok(Math.abs(original.project(1, 0).x - zero.x - (zero.y - original.project(0, 1).y)) < 1e-8);
+    const zero = original.plane(0, 0);
+    assert.ok(Math.abs(original.plane(1, 0).x - zero.x - (zero.y - original.plane(0, 1).y)) < 1e-8);
     for (const spread of [0, 0.3, 0.7, 1]) {
       const view = styleLayout(w, h, spread);
       for (const [i, c] of view.centers.entries()) {
-        const pos = view.project(centers[i][0], centers[i][1]);
+        const pos = view.project(centers[i][0], centers[i][1], i);
         assert.equal(c.x, pos.x);
         assert.equal(c.y, pos.y);
         for (let j = 0; j < i; j++) {
@@ -80,7 +128,7 @@ test('The common map separates the centres without crossing or clipping any of t
         }
       }
       for (const i of [0, 1]) {
-        const paths = projectedPairs(view, i);
+        const paths = projectedPairs(view, samples[i].dots);
         assert.equal(paths.length, i ? 3880 : 5342);
         assert.equal(paths.filter((path) => path.length > 0).length, i ? 2505 : 3316);
         for (const { from, to, length, d } of paths) {
@@ -92,15 +140,28 @@ test('The common map separates the centres without crossing or clipping any of t
     }
   }
 });
-test('The radial warp is strictly monotone on every nontrivial pair in the source plane', () => {
-  for (const { dots } of samples)
-    for (const { x0, y0, x1, y1 } of dots) {
-      const a = spreadPoint(x0, y0, 0.65),
-        b = spreadPoint(x1, y1, 0.65);
-      const x = x1 - x0,
-        y = y1 - y0;
-      assert.ok((b.x - a.x) * x + (b.y - a.y) * y + 1e-12 >= x * x + y * y);
+test('The circle groups by nearest style and uses all five boundaries to place a reply', () => {
+  const view = styleLayout(354, 240, 1);
+  for (const { x, y } of view.centers) {
+    assert.ok(Math.abs(Math.hypot(x - view.cx, y - view.cy) - view.orbit) < 1e-8);
+  }
+  const angles = view.centers.map((p) => Math.atan2(p.y - view.cy, p.x - view.cx)).sort((a, b) => a - b);
+  for (let i = 1; i < angles.length; i++) {
+    assert.ok(Math.abs(angles[i] - angles[i - 1] - (2 * Math.PI) / styles.length) < 1e-8);
+  }
+  for (const reference of [0, 0.5, 1]) {
+    const paths = projectedPairs(view, samples[0].dots, reference);
+    let outside = 0;
+    for (const { d, to } of paths) {
+      const c = view.centers[d.end];
+      const r = Math.hypot(to.x - c.x, to.y - c.y);
+      assert.ok(r > c.radius && r < view.orbit / 1.9);
+      const ratio = d.fixed * (1 - reference) + d.ratio1 * reference;
+      assert.equal(r > view.limit + 1e-8, ratio > 1);
+      if (r > view.limit + 1e-8) outside++;
     }
+    assert.equal(outside, coverage(reference)[5]);
+  }
 });
 
 test('A moving request takes the colours of its actual closest centres with a continuous blend', () => {

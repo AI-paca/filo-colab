@@ -10,7 +10,7 @@ from filo import figures, runtime
 from filo import presentation as view
 from filo.request_to_command import acts
 from filo.request_to_command import h4 as speech_acts
-from filo.verdicts import FDR, Verdict
+from filo.verdicts import FDR
 
 from .review_book import LABELS
 
@@ -203,64 +203,45 @@ class SpeechActPanel:
         plt.show()
         plt.close(fig)
 
-    def show_transitions(self, reviewer, checks, results):
+    def show_transitions(self, reviewer, checks, conclusion, results):
         edges = [r for r in self.tables["act_transitions"] if r["source"] == reviewer]
         self._act_chart(edges, reviewer)
-        h0, h1 = checks(edges)
-        outcome = (
-            "Недостаточно наблюдений после просьбы."
-            if h1 is None
-            else "Команд после просьбы больше ожидаемого в обоих отрезках."
-            if h1
-            else "Учащение команд после просьбы в обоих отрезках не установлено."
-        )
-        print(f"{reviewer} · H0 = {h0} · H1 = {h1}. {outcome}")
-        results["H4", reviewer + " · просьба → команда"] = Verdict(
+        decision = checks(edges)
+        view.record(
+            results,
             "H4",
             reviewer + " · просьба → команда",
-            h0,
-            h1,
-            outcome,
+            decision,
+            conclusion(*decision, edges),
             f"Полных диалогов · {edges[0]['n']}",
             "act_transitions.csv",
+            main=reviewer == "Агент",
         )
 
-    def _record(self, test, check, results, detail):
+    def _record(self, test, check, conclusion, results):
         name = "H4.1 · TOST" if test == "TOST" else "H4.1"
         growth = acts.growth(self.samples, test, check)
-        self.tables["act_growth"] = [
-            r for r in self.tables["act_growth"] if r["hypothesis"] != test
-        ] + growth
+        self.tables["act_growth"] = [r for r in self.tables["act_growth"] if r["hypothesis"] != test] + growth
         for row in self.tables["tone_drift"]:
             if row["start"] != 1:
                 continue
             key = name, row["source"]
-            h0, h1 = check(row)
             self.growth[key] = [r for r in growth if r["source"] == row["source"]]
-            results[key] = Verdict(
+            flags = check(row)
+            view.record(
+                results,
                 *key,
-                h0,
-                h1,
-                detail(row) if h1 is not None else "Мало данных",
+                flags,
+                conclusion(*flags, row),
                 f"Полных диалогов · {row['n']}",
                 "tone_drift.csv",
             )
 
-    def sign_test(self, checks, results):
-        self._record(
-            "H4.1",
-            checks,
-            results,
-            lambda r: f"Рост · {r['up']}, снижение · {r['down']}, p = {view.adjusted_p(r['p_up'])}",
-        )
+    def sign_test(self, checks, conclusion, results):
+        self._record("H4.1", checks, conclusion, results)
 
-    def tost(self, checks, results):
-        self._record(
-            "TOST",
-            checks,
-            results,
-            lambda r: f"Границы ±{self.margin:g} п. п. · p = {view.adjusted_p(r['p_tost'])}",
-        )
+    def tost(self, checks, conclusion, results):
+        self._record("TOST", checks, conclusion, results)
 
     def show_drift(self):
         def number(x):

@@ -8,7 +8,7 @@ from math import ceil
 
 import matplotlib.pyplot as plt
 import numpy as np
-from IPython.display import HTML, display
+from IPython.display import display
 from IPython.utils.capture import capture_output
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
@@ -158,9 +158,7 @@ class ProfileTransitions:
                         weight=weight,
                     )
         axes[0].set_xlim(0, limit)
-        fig.text(
-            0.56, 0.045, "Доля всех соседних пар в каждом отрезке", ha="center", color=ink, fontsize=11
-        )
+        fig.text(0.56, 0.045, "Доля всех соседних пар в каждом отрезке", ha="center", color=ink, fontsize=11)
         buffer = BytesIO()
         fig.savefig(buffer, format="png", dpi=125, bbox_inches="tight", facecolor="white")
         plt.close(fig)
@@ -180,30 +178,29 @@ class ProfileTransitions:
                 else "Что следует за профилем «" + source.replace("«", "„").replace("»", "“") + "»?"
             )
             png = self._transition_figure(pairs, source, prefix + " · " + title)
+            if i == 0:
+                fallback = {"image/png": png, "text/plain": title}
             key = f"h4-choice-{i}"
             buttons.append(
                 f'<input type="radio" name="h4-view" id="{key}" {"checked" if not i else ""}>'
                 f'<label for="{key}">{escape(source or "Повторы")}</label>'
             )
-            plots.append(
-                f'<img class="h4-plot-{i}" alt="{escape(title)}" src="data:image/png;base64,{png}">'
-            )
+            plots.append(f'<img class="h4-plot-{i}" alt="{escape(title)}" src="data:image/png;base64,{png}">')
             styles.append(f"#{key}:checked ~ img.h4-plot-{i} {{display:block}}")
         css = """#filo-transitions img{display:none;width:100%;height:auto}
         #filo-transitions label{cursor:pointer;margin:0 6px 0 1px;font-size:.88em}
         #filo-transitions input:checked + label{font-weight:bold;color:#176661}
         @media print{#filo-transitions input,#filo-transitions label,#filo-transitions img{display:none!important}
         #filo-transitions img.h4-plot-0{display:block!important}}"""
-        display(
-            HTML(
-                "<style>"
-                + css
-                + "".join(styles)
-                + '</style><div id="filo-transitions">'
-                + "".join(buttons + plots)
-                + "</div>"
-            )
+        html = (
+            "<style>"
+            + css
+            + "".join(styles)
+            + '</style><div id="filo-transitions">'
+            + "".join(buttons + plots)
+            + "</div>"
         )
+        display({"text/html": html, **fallback}, raw=True)
         for test in self.tables["pearson"]:
             if test["scope"] == "все":
                 print(
@@ -258,27 +255,27 @@ class ProfileTransitions:
         plt.show()
         plt.close(fig)
 
-    def show_verdicts(self, results):
+    def show_verdicts(self, results, conclusion):
         summary = []
         for kind, label in self.questions.items():
             rows = [r for r in self.tables["sequences"] if r["kind"] == kind]
-            tests = self.growth["H4", label]
-            h0, h1 = (tests[-1]["h0"], tests[-1]["h1"]) if tests else (None, None)
-            if h1 is None:
-                outcome = "Недостаточно наблюдений"
-            else:
-                outcome = f"Выше фона в обоих расчётах · {len(tests[-1]['selected'])} из {len(rows) // 2}"
-            detail = ", ".join(tests[-1]["selected"]) if tests else ""
-            results["H4", label] = Verdict("H4", label, h0, h1, outcome, detail, "sequences.csv")
+            series = self.growth["H4", label]
+            full = next((row for row in series if row["repeat"] == 0), None)
+            h0, h1 = (full["h0"], full["h1"]) if full else (None, None)
+            selected = full["selected"] if full else []
+            detail = ", ".join(selected)
+            text = conclusion(h0, h1, kind, selected, self.tables["sequences"])
+            results["H4", label] = Verdict(
+                "H4", label, h0, h1, text, detail, "sequences.csv", main=kind == "повтор"
+            )
             summary.append(
-                dict(
-                    label=label,
-                    h0=h0,
-                    h1=h1,
-                    outcome=outcome,
-                    patterns=("Все" if detail and len(tests[-1]["selected"]) == len(rows) // 2 else detail)
-                    or "—",
-                )
+                {
+                    "label": label,
+                    "h0": h0,
+                    "h1": h1,
+                    "outcome": text,
+                    "patterns": ("Все" if detail and len(selected) == len(rows) // 2 else detail) or "—",
+                }
             )
         view.table(
             summary,
@@ -401,16 +398,6 @@ class ProfileTransitions:
         )
 
         if self.tables["sequences"]:
-            hits = {r["kind"]: r["selected"] for r in self.tables["sequence_growth"] if r["repeat"] == 0}
-            if hits["повтор"] and not any(hits[k] for k in ("пара", "тройка", "возврат")):
-                print(
-                    "Каждый профиль повторяется чаще, чем при случайном порядке реплик."
-                    if len(hits["повтор"]) == len(self.labels)
-                    else "В обоих отрезках есть профили, которые повторяются чаще случайного."
-                )
-                print(
-                    "Устойчивой последовательности смен, троек или коротких возвратов выше фона не обнаружено."
-                )
             for r in self.tables["profile_review"]:
                 if r["review"]:
                     print(f"Проверить вручную · {r['pattern']} · {r['hits']} из {r['trials']} повторов.")

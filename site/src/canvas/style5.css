@@ -93,17 +93,12 @@
 .projection-phase {
   position: absolute;
   font-size: clamp(10px, 1.12cqw, 14px);
-  color: var(--muted);
   font-weight: 650;
   line-height: 1.33;
-  left: 0;
-  top: 0;
   padding: 4px;
-}
-.projection-phase {
-  top: auto;
-  left: auto;
-  right: 2%;
+  width: 100%;
+  text-align: center;
+  text-wrap: balance;
   bottom: 0;
   color: var(--ink);
 }
@@ -189,22 +184,126 @@
   color: var(--teal);
   font-weight: 820;
 }
-.style-world[data-out='true'] > b {
-  color: #d55334;
+.h5-findings {
+  display: grid;
+  align-content: center;
+  font-size: clamp(13px, 1.36cqw, 18px);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  line-height: 1.4;
+  gap: 1.1em;
 }
-.coverage-bar {
-  position: relative;
+.h5-findings > div + div {
+  border-top: 1px solid var(--rule);
+  padding-top: 1.1em;
+}
+.h5-findings h3 {
+  margin: 0 0 0.55em;
+  font: 680 1.38em/1.16 var(--serif);
+  letter-spacing: -0.02em;
+}
+.h5-findings p {
+  color: var(--muted);
+  margin: 0.65em 0 0;
+  font-size: 0.95em;
+}
+.h5-findings p b {
+  color: var(--ink);
+}
+.h5-count {
+  display: grid;
+  grid-template-columns: 10.5em 1fr 3em 4em;
+  gap: 0.55em;
+  align-items: center;
+  font-weight: 610;
+  line-height: 1.95;
+}
+.h5-count div {
+  height: 0.77em;
+  border-radius: 3px;
+  background: var(--rule);
+}
+.h5-count i {
+  display: block;
+  height: 100%;
+  background: #ef6246;
+  border-radius: inherit;
+}
+.h5-observed {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75em;
+  color: var(--muted);
+  font-size: 0.94em;
+  font-weight: 610;
+  margin: 0.85em 0;
+}
+.h5-observed b {
+  display: block;
+  font-size: 2em;
+  line-height: 1.15;
+  font-weight: 760;
+}
+.h5-observed span:first-child b {
+  color: var(--ink);
+}
+.h5-observed span:last-child b {
+  color: #7050c7;
+}
+.h5-filter {
+  margin-top: 0.65em;
+  font-weight: 690;
+  color: var(--teal);
+  border-bottom: 1px dashed currentColor;
+  font-size: 0.9em;
+}
+.h5-filter:hover {
+  border-bottom-style: solid;
+}
+.h5-findings p span {
+  white-space: nowrap;
+}
+.h5-count b,
+.h5-count strong {
   text-align: right;
-  padding-right: 0.5em;
-  isolation: isolate;
-  font-weight: 640;
 }
-.coverage-bar span {
-  position: absolute;
-  inset: 0 auto 0 0;
-  opacity: 0.5;
-  border-radius: 0 5px 5px 0;
-  z-index: -1;
+.h5-count strong {
+  color: var(--muted);
+}
+@container (max-width:749px) {
+  .h5-findings {
+    width: 100%;
+    max-width: 500px;
+    font-size: clamp(11px, 3.4cqw, 15px);
+    gap: 0.7em;
+  }
+  .h5-findings > div + div {
+    padding-top: 0.7em;
+  }
+  .h5-findings h3 {
+    font-size: 1.22em;
+    margin-bottom: 0.25em;
+  }
+  .h5-count {
+    gap: 0.35em;
+    line-height: 1.6;
+  }
+  .h5-findings p {
+    margin-top: 0.35em;
+  }
+  .h5-observed {
+    margin: 0.45em 0;
+    font-size: 0.85em;
+    gap: 0.5em;
+  }
+  .h5-observed b {
+    font-size: 1.65em;
+  }
+  .style-map[data-sample='boundary'] .projection.planets {
+    flex-basis: clamp(209px, 26vh, 260px);
+    height: clamp(209px, 26vh, 260px);
+  }
 }
 .example-distance {
   display: flex;
@@ -346,8 +445,8 @@
   }
   .projection,
   .style-map .projection.planets {
-    flex-basis: clamp(180px, 27vh, 290px);
-    height: clamp(180px, 27vh, 290px);
+    flex-basis: clamp(244px, 31vh, 305px);
+    height: clamp(244px, 31vh, 305px);
   }
 }
 @media (max-width: 600px) {
@@ -408,13 +507,6 @@
 .projection:has(.projection-focus) .projection-phase {
   visibility: hidden;
 }
-.projection[data-view='expanded'] .route-tag {
-  transform: translate(-56%, -50%);
-}
-.projection[data-view='expanded'] .arrival {
-  transform: translate(-30%, -50%);
-}
-
 .h5-compare {
   --heading: clamp(92px, 14.5vh, 126px);
   display: grid;
@@ -455,12 +547,6 @@
   font-weight: 770;
   font-size: 1.22em;
 }
-.h5-colhead strong small {
-  font-weight: 590;
-  margin-left: 0.2em;
-  font-size: 0.73em;
-  color: var(--muted);
-}
 .h5-labels > strong,
 .h5-estimate {
   display: flex;
@@ -490,6 +576,19 @@
 .h5-estimate[data-significant='true'] > span {
   font-weight: 820;
   color: var(--ink);
+}
+.h5-sample .h5-estimate {
+  position: relative;
+  padding-bottom: 1.25em;
+}
+.h5-estimate > small {
+  position: absolute;
+  bottom: calc(50% - 1.52em);
+  left: 0;
+  font-size: 0.85em;
+  font-weight: 590;
+  color: var(--muted);
+  white-space: nowrap;
 }
 .h5-axis {
   position: relative;
@@ -613,9 +712,9 @@
   .h5-compare {
     --heading: 72px;
     grid-template-columns: 34% 31.5% 31.5%;
-    grid-template-rows: minmax(210px, 1fr) minmax(205px, 1fr);
+    grid-template-rows: minmax(207px, 1fr) minmax(229px, 1fr);
     font-size: clamp(11px, 2.5cqw, 14px);
-    min-height: 420px;
+    min-height: 438px;
   }
   .h5-detail {
     margin-left: 0;
@@ -644,6 +743,7 @@
     text-align: right;
   }
   .h5-cloud .projection {
+    flex-basis: 100%;
     margin: auto;
     max-height: 100%;
   }
@@ -673,12 +773,6 @@
   .h5-compare {
     font-size: clamp(9.2px, 3.14cqw, 12px);
   }
-  .h5-sample .h5-colhead strong {
-    font-size: 1em;
-  }
-  .h5-sample .h5-colhead strong small {
-    font-size: 0.8em;
-  }
   .h5-colhead {
     font-size: 0.99em;
   }
@@ -692,13 +786,19 @@
     font-size: 0.89em;
   }
   .h5-sample .h5-estimate {
-    flex-direction: column-reverse;
     justify-content: center;
     gap: 4px;
   }
   .h5-sample .h5-axis {
-    flex: none;
-    width: 88%;
+    flex: 1;
+  }
+  .h5-estimate > small {
+    width: 100%;
+    text-align: center;
+  }
+  .h5-sample .h5-colhead strong {
+    font-size: 0.87em;
+    line-height: 1.1;
   }
   .h5-sample .h5-axis::before {
     height: 0.82em;
@@ -717,18 +817,18 @@
   }
 }
 
-.style-signal {
+.planet-label {
   position: absolute;
   pointer-events: none;
-  border: 2px solid;
-  border-radius: 1em;
-  padding: 0.15em 0.5em;
-  font-size: clamp(11px, 1.22cqw, 16px);
-  font-weight: 810;
+  text-align: center;
+  transform: translateX(-50%);
+  font-weight: 740;
   color: var(--ink);
-  background: var(--paper);
-  box-shadow: 0 2px 8px #11273628;
-  line-height: 1.3;
+  line-height: 1.18;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px var(--paper),
+    0 0 5px var(--paper);
 }
 :root[data-darkreader-mode] .h5-compare :is(.h5-axis, strong i) {
   filter: brightness(1.65);

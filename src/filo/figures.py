@@ -390,3 +390,126 @@ def accuracy_time(rows):
     ax.yaxis.set_major_formatter(FuncFormatter(lambda y, _: f"{y:g}".replace(".", ",")))
     plt.show()
     plt.close(fig)
+
+
+def shift_counts(screens, common, level):
+    """H2. Both starts with and without a common set of dialogues."""
+    total = len(screens[1])
+    if not total or not screens[2]:
+        return
+    fig, ax = plt.subplots(figsize=(9, 3.2), layout="constrained")
+    _panel(ax, numbered("Сколько признаков изменилось к последнему ходу?"))
+    labels = []
+    for i, (rows, name) in enumerate([(screens, "Все пары"), (common, "Общие диалоги")]):
+        for start in (1, 2):
+            sample = rows[start]
+            if not sample:
+                continue
+            y = len(labels) + i * 0.45
+            k = sum(r["q_discovery"] < level for r in sample)
+            labels.append((y, f"{name}  ·  {start} → конец  ·  n = {sample[0]['n']:,}".replace(",", " ")))
+            ax.barh(y, k, height=0.63, color=BLUE if start == 1 else ORANGE)
+            ax.text(k + total * 0.015, y, str(k), va="center", weight="bold")
+    ax.set_yticks(*zip(*labels))
+    ax.invert_yaxis()
+    ax.set_xlim(0, total * 1.08)
+    ax.set_xlabel(f"Число значимых сдвигов из {total} признаков · n — число диалогов")
+    plt.show()
+    plt.close(fig)
+
+
+def direction_balance(first, second, stable, labels):
+    """Compare shares of all dialogues, retaining ties in both denominators."""
+    if not stable:
+        print("Нет признаков с подтверждённым направлением в обоих сравнениях.")
+        return
+    groups = [{r["feature"]: r for r in rows} for rows in (first, second)]
+    keys = sorted(stable, key=lambda k: groups[0][k]["up"] - groups[0][k]["down"], reverse=True)
+    counts = {group[k]["n"] for group in groups for k in keys}
+    if len(counts) != 1 or min(counts) <= 0:
+        raise ValueError("Для H3 нужны одни и те же диалоги в обоих сравнениях.")
+    short = {
+        "cnt_prcl_neg": "Частицы «не» и «ни»",
+        "cnt_nouns_all": "Все существительные",
+        "cnt_noun_gent": "Сущ. в родительном падеже",
+        "cnt_noun_inan": "Неодушевлённые сущ.",
+        "cnt_verb_impr": "Императивы по наклонению",
+        "b_impr": "Императивы по категории",
+    }
+    ink, muted = "#172d38", "#465e6a"
+    n = counts.pop()
+    total = f"{n:,}".replace(",", " ")
+    size = len(keys)
+    fig, axes = plt.subplots(1, 2, figsize=(13.8, 2.4 + size * 0.48), sharey=True)
+    fig.subplots_adjust(left=0.235, right=0.99, top=1 - 1.58 / fig.get_figheight(),
+                        bottom=0.84 / fig.get_figheight(), wspace=0.08)
+    fig.suptitle(numbered("Что к концу диалога встречается чаще, а что реже?"),
+                 y=0.987, fontsize=17, color=ink, weight="bold")
+    fig.text(0.5, 1 - 0.57 / fig.get_figheight(),
+             f"Доля диалогов, в которых частота признака снизилась или выросла  ·  всего {total} диалогов",
+             ha="center", color=muted, fontsize=12)
+    scale = max(10, np.ceil(max(100 * max(g[k]["up"], g[k]["down"]) / n for g in groups for k in keys) / 10) * 10)
+    for j, (ax, group) in enumerate(zip(axes, groups, strict=True)):
+        ax.set(xlim=(-1.46, 2.12), ylim=(size - 0.5, -0.5))
+        ax.axis("off")
+        ax.set_title(["Первый и последний ход", "Второй и последний ход"][j],
+                     color=ink, weight="bold", fontsize=14, pad=31)
+        for x, label, color in [(-0.72, "Стало реже", ORANGE), (0.72, "Стало чаще", BLUE), (1.83, "Δ, п. п.", muted)]:
+            ax.text(x, -0.83, label, ha="center", va="center", color=color, weight="bold", fontsize=11)
+        for i, k in enumerate(keys):
+            row = group[k]
+            if not j:
+                ax.text(-1.53, i, short.get(k, labels.get(k, k).capitalize()), color=ink, ha="right",
+                        va="center", fontsize=11.5)
+            ax.axhline(i - 0.5, color="#e4eaed", lw=0.8)
+            up, down = (100 * row[field] / n for field in ("up", "down"))
+            for sign, share, color in [(-1, down, ORANGE), (1, up, BLUE)]:
+                x = sign * share / scale
+                ax.barh(i, x, height=0.51, color=color)
+                ax.text(x + 0.04 * sign, i, _percent(share), va="center",
+                        ha="left" if sign > 0 else "right", fontsize=10.6, color=ink)
+            delta = 100 * (row["up"] - row["down"]) / n
+            ax.text(2.07, i, f"{delta:+.2f}".replace(".", ",").replace("-", "−"),
+                    va="center", ha="right", color=BLUE if delta > 0 else ORANGE, fontsize=11.8, weight="bold")
+        ax.axvline(0, color="#b4c3ca", lw=1)
+        ax.axvline(1.49, color="#d7e1e5", lw=0.9)
+        ax.axhline(size - 0.5, color="#d7e1e5", lw=0.9)
+    fig.text(0.015, 0.064, "Δ = доля диалогов с ростом минус доля со снижением. Плюс означает, что рост встречался чаще.",
+             fontsize=11, color=ink)
+    fig.text(0.015, 0.022, "Остальные диалоги — без изменения частоты. Они входят в расчёт обеих долей. Разность рассчитана до округления.",
+             fontsize=10.5, color=muted)
+    plt.show()
+    plt.close(fig)
+
+
+def style_boundaries(rows):
+    """H5. Same last turns and centers, different reference lengths."""
+    if not rows[0]["n"]:
+        print("Нет пар одинаковой длины для проверки границ стилей.")
+        return
+    fig, ax = plt.subplots(figsize=(9.2, 2.55), layout="constrained")
+    _panel(ax, numbered("Последние реплики за границами всех пяти стилей"))
+    for i, row in enumerate(rows):
+        pct = row["pct"]
+        ax.barh(i, 100, color="#edf2f4", height=0.6)
+        ax.barh(i, pct, color=[ORANGE, BLUE][i], height=0.6)
+        label = f"{row['outside']:,} из {row['n']:,}".replace(",", " ") + "  ·  " + _percent(pct)
+        inside = pct >= 58
+        ax.text(
+            pct + (-2 if inside else 2),
+            i,
+            label,
+            va="center",
+            ha="right" if inside else "left",
+            color="white" if inside else "#172d38",
+            weight="bold",
+        )
+    ax.set(
+        yticks=[0, 1],
+        yticklabels=[r["reference"] for r in rows],
+        xlim=(0, 100),
+        xlabel="Доля последних реплик, %  ·  POS13, L1",
+    )
+    ax.invert_yaxis()
+    plt.show()
+    plt.close(fig)

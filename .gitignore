@@ -9,5 +9,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 /result.ipynb
+/research_shift_map.html
+/show-canvas.html
 *.[pP][dD][fF]
 *.[zZ][iI][pP]

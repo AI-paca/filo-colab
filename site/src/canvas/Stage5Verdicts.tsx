@@ -1,6 +1,7 @@
 import { ArrowUpRight, CheckCircle2, SlidersHorizontal, XCircle } from 'lucide-react';
-import { H1_DATA, H4_DATA, H5_DATA } from '../data/researchData';
-import { thresholds, paired } from '../data/results.json';
+import { H1_DATA, H4_DATA } from '../data/researchData';
+import { thresholds } from '../data/results.json';
+import { coverage, samples, significantStyles } from '../utils/styleMap';
 import { colab, repo } from '../data/story';
 import { computeReproMetrics, fmt, smoothstep } from '../utils/transitions';
 import { Bars, Notes, orange, type SceneProps } from './common';
@@ -8,10 +9,11 @@ import './verdicts.css';
 
 const decimal = (number: number) => String(number).replace('.', ',');
 const { start1, start2, dialogs } = H4_DATA.tone;
-const { coverage } = H5_DATA;
+const outside = coverage(1)[5];
 
 export function Stage5Verdicts({ p, params, openParams }: SceneProps & { openParams?: () => void }) {
   const live = computeReproMetrics(params);
+  const [firstStyles, secondStyles] = significantStyles(params.fdrQ);
   const { t, l1, l2, a1, a2 } = live.h2WordPoint;
   const same = thresholds.map((row) => row.same.filter((q) => q < params.fdrQ).length);
   const tostPassed = Number(live.h4TostPassStart1) + Number(live.h4TostPassStart2);
@@ -58,8 +60,8 @@ export function Stage5Verdicts({ p, params, openParams }: SceneProps & { openPar
       code: 'H5',
       passed: false,
       title: 'У промтов есть особый стиль',
-      headline: `${fmt(coverage.matched)} из ${fmt(coverage.n)} вне пяти стилей при равной длине`,
-      detail: `Устойчивого сближения с одним стилем не нашли. На ${fmt(paired.ref_business.n)} общих диалогах различия между двумя началами не подтвердились ни для одного из пяти стилей.`,
+      headline: `${fmt(outside)} из ${fmt(samples[0].dots.length)} вне пяти стилей при равной длине`,
+      detail: `С первого хода частота сближения значимо отличается от фона для ${firstStyles} из 5 стилей. ${secondStyles ? `Со второго — для ${secondStyles} из 5.` : 'Со второго хода значимых различий нет.'} Устойчивого сближения с одним стилем не нашли.`,
     },
   ];
 

@@ -9,6 +9,7 @@ import {
   projectedPairs,
   type MapLayout,
   type MapPairs,
+  type StyleDots,
 } from '../utils/styleMap';
 import { switchExample as example } from '../data/styleDistances.json';
 import { fmt, smoothstep } from '../utils/transitions';
@@ -22,29 +23,55 @@ type Props = {
   mode: Mode;
   second?: boolean;
   blend?: number;
-  highlights?: string[];
-  counts?: number[];
+  outside?: number;
+  dots?: StyleDots;
 };
 type Context = CanvasRenderingContext2D;
 
-function grid(ctx: Context, view: MapLayout) {
-  ctx.setLineDash([2, 4]);
+function grid(ctx: Context, view: MapLayout, mode: Mode) {
+  const { cx, cy, spread, orbit, limit, centers, plane } = view;
+  ctx.save();
   ctx.lineWidth = 1;
-  for (let v = -1; v <= 1.25; v += 0.25) {
-    ctx.strokeStyle = v === 0 ? '#7c94a95e' : '#7c94a938';
-    ctx.beginPath();
-    // Sample the original MDS grid through the same lens as the data.
-    for (let j = 0; j <= 100; j++) {
-      const a = view.project(v, mix(-1.19, 1.04, j / 100));
-      if (v >= -0.75) j === 0 ? ctx.moveTo(a.x, a.y) : ctx.lineTo(a.x, a.y);
+  if (spread < 1) {
+    ctx.globalAlpha = 1 - spread;
+    ctx.setLineDash([2, 4]);
+    const topLeft = plane(-0.82, 1.04);
+    const bottomRight = plane(1.35, -1.19);
+    for (let v = -1; v <= 1.25; v += 0.25) {
+      ctx.strokeStyle = v === 0 ? '#7c94a95e' : '#7c94a938';
+      ctx.beginPath();
+      const { x, y } = plane(v, v);
+      if (v >= -0.75) {
+        ctx.moveTo(x, topLeft.y);
+        ctx.lineTo(x, bottomRight.y);
+      }
+      if (v <= 1) {
+        ctx.moveTo(topLeft.x, y);
+        ctx.lineTo(bottomRight.x, y);
+      }
+      ctx.stroke();
     }
-    for (let j = 0; j <= 100; j++) {
-      const a = view.project(mix(-0.82, 1.35, j / 100), v);
-      if (v <= 1) j === 0 ? ctx.moveTo(a.x, a.y) : ctx.lineTo(a.x, a.y);
-    }
-    ctx.stroke();
   }
-  ctx.setLineDash([]);
+  if (spread > 0) {
+    ctx.globalAlpha = spread;
+    ctx.setLineDash([3, 5]);
+    ctx.strokeStyle = '#7891a775';
+    ctx.beginPath();
+    ctx.arc(cx, cy, orbit, 0, tau);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (const [i, center] of centers.entries()) {
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, limit, 0, tau);
+      ctx.fillStyle = styles[i][2] + '0b';
+      ctx.fill();
+      if (mode === 'boundary') {
+        ctx.strokeStyle = styles[i][2] + 'a6';
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
 }
 
 type Path = MapPairs[number];
@@ -125,7 +152,11 @@ function points(
 ) {
   if (opacity <= 0) return;
   const { population, reference, focus } = options;
-  const r = Math.min(2.55, Math.max(1.45, view.unit * 0.0125));
+  const r = mix(
+    Math.min(2.55, Math.max(1.45, view.unit * 0.0125)),
+    Math.max(0.76, Math.min(1.65, view.orbit * 0.011)),
+    view.spread,
+  );
   const groups = Array.from({ length: 6 }, () => new Map<number, { x: number; y: number; n: number }>());
   ctx.lineCap = 'round';
   const density = Math.min(1, view.unit / 166);
@@ -152,15 +183,21 @@ function points(
     }
     ctx.fill();
   }
-  if (focus) arrow(ctx, focus, r * 2.7, 1, true);
+  if (focus) arrow(ctx, focus, Math.max(4, r * 2.7), 1, true);
   ctx.globalAlpha = 1;
 }
 
 const exampleProgress = (p: number) => smoothstep(0.02, 0.171, p);
+const examplePoint = (index: number) => {
+  const [x, y] = example.map[index];
+  const ratio = Math.min(...styles.map(([name]) => example[name][index] / example[name][3]));
+  return [x, y, example.nearest[index], ratio] as const;
+};
+const firstPoint = examplePoint(0);
+const lastPoint = examplePoint(2);
 function single(view: MapLayout, p: number) {
-  const [first, , last] = example.map;
-  const { x: sx, y: sy } = view.project(first[0], first[1]);
-  const { x: ex, y: ey } = view.project(last[0], last[1]);
+  const { x: sx, y: sy } = view.project(...firstPoint);
+  const { x: ex, y: ey } = view.project(...lastPoint);
   return { sx, sy, ex, ey, move: exampleProgress(p), fade: 1 - smoothstep(0.216, 0.26, p) };
 }
 
@@ -168,7 +205,7 @@ function journey(ctx: Context, view: MapLayout, p: number) {
   const { sx, sy, ex, ey, move, fade } = single(view, p);
   const x = mix(sx, ex, move),
     y = mix(sy, ey, move);
-  const r = Math.max(6, Math.min(14, view.unit * 0.065));
+  const r = Math.max(5, Math.min(12, view.unit * 0.057));
   const [first, , last] = example.nearest;
   const origin = styles[first][2];
   const destination = styles[last][2];
@@ -271,7 +308,7 @@ function SampleLayer({
   h,
   mode,
   phase,
-  index,
+  dots,
   opacity,
   cursor,
 }: {
@@ -280,12 +317,13 @@ function SampleLayer({
   h: number;
   mode: Mode;
   phase: number;
-  index: number;
+  dots: StyleDots;
   opacity: number;
   cursor: { x: number; y: number } | null;
 }) {
   const layer = useRef<HTMLCanvasElement>(null);
-  const paths = useMemo(() => projectedPairs(view, index), [view, index]);
+  const reference = mode === 'boundary' ? smoothstep(0.23, 0.8, phase) : 1;
+  const paths = useMemo(() => projectedPairs(view, dots, reference), [view, dots, reference]);
   const focus = useMemo(() => {
     if (!cursor) return;
     let best: Path | undefined;
@@ -311,13 +349,13 @@ function SampleLayer({
     const ctx = canvas.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    grid(ctx, view);
-    if (mode === 'boundary') points(ctx, view, paths, 1, { reference: smoothstep(0.23, 0.8, phase) });
+    grid(ctx, view, mode);
+    if (mode === 'boundary') points(ctx, view, paths, 1, { reference });
     else if (mode === 'example') {
       points(ctx, view, paths, 0.2);
       journey(ctx, view, phase);
     } else points(ctx, view, paths, 1, { population: true, focus });
-  }, [view, phase, mode, w, h, paths, focus]);
+  }, [view, phase, mode, w, h, paths, focus, reference]);
   return (
     <>
       <canvas
@@ -336,11 +374,11 @@ function SampleLayer({
   );
 }
 
-export function Plot({ p, mode, second = false, counts, blend = 0, highlights }: Props) {
+export function Plot({ p, mode, second = false, outside, dots, blend = 0 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [[w, h], setSize] = useState([0, 0]);
   const { expanded, setExpanded, amount } = useMapScale();
-  const view = useMemo(() => styleLayout(w, h, amount), [w, h, amount]);
+  const view = useMemo(() => styleLayout(w, h, amount, mode === 'all'), [w, h, amount, mode]);
   const [cursor, setCursor] = useState<{ x: number; y: number; start: number } | null>(null);
   const { sx, sy, ex, ey, move, fade: trailOpacity } = single(view, p);
   useLayoutEffect(() => {
@@ -360,9 +398,9 @@ export function Plot({ p, mode, second = false, counts, blend = 0, highlights }:
     <div
       className={'projection' + (mode === 'boundary' ? ' planets' : '')}
       ref={ref}
-      data-outside={counts?.[5]}
+      data-outside={outside}
       data-start={second ? 2 : 1}
-      data-view={expanded ? 'expanded' : 'original'}
+      data-view={expanded ? 'circle' : 'original'}
       onPointerMove={inspect}
       onPointerDown={inspect}
       onPointerLeave={() => setCursor(null)}
@@ -375,14 +413,14 @@ export function Plot({ p, mode, second = false, counts, blend = 0, highlights }:
           h={h}
           mode={mode}
           phase={mode === 'all' ? 0 : p}
-          index={index}
+          dots={dots ?? samples[index].dots}
           opacity={mode !== 'all' ? 1 : index === 0 ? 1 - blend : blend}
           cursor={mode === 'all' && cursor?.start === index && blend === index ? cursor : null}
         />
       ))}
       {!!w && (
         <>
-          {mode === 'example' && (
+          {mode === 'example' && amount < 0.5 && (
             <>
               <span
                 className="route-tag"
@@ -415,100 +453,92 @@ export function Plot({ p, mode, second = false, counts, blend = 0, highlights }:
             />
           ))}
           <StylePlanets layout={view} width={w} height={h} />
-          {highlights?.map((label, i) => {
-            if (!label || amount === 0) return null;
-            const { x, y, radius } = view.centers[i];
-            // Labels belong to the style centres. Their values are measured
-            // against the random-order baseline, never from projected lengths.
-            const below = i === 1 || i === 4;
-            const offset = radius + Math.min(32, h * 0.11);
-            return (
-              <span
-                key={i}
-                className="style-signal"
-                style={{
-                  left: x,
-                  top: y + (below ? offset : -offset),
-                  borderColor: styles[i][2],
-                  opacity: amount * Math.abs(2 * blend - 1),
-                  transform: 'translate(-50%,-50%) scale(' + (0.65 + 0.35 * Math.abs(2 * blend - 1)) + ')',
-                }}
-              >
-                {label}
-              </span>
-            );
-          })}
+          {amount > 0 &&
+            view.centers.map(({ x, y }, i) => {
+              const font = Math.min(15, Math.max(w < 295 ? 9 : 10.5, view.orbit * 0.105));
+              const pad = (styles[i][1].length * 0.323 + 0.45) * font;
+              const upper = y < view.cy;
+              const side = Math.sign(x - w / 2);
+              const offset =
+                i === 4 ? 0 : Math.max(Math.abs(x - w / 2), upper ? view.orbit * 0.52 + pad : pad + 6);
+              const anchor = w / 2 + side * offset;
+              return (
+                <span
+                  key={i}
+                  className="planet-label"
+                  style={{
+                    left: Math.max(pad, Math.min(w - pad, anchor)),
+                    top: y + (upper ? -1 : 1) * (view.orbit * 0.51 + 3),
+                    transform: upper ? 'translate(-50%, -100%)' : undefined,
+                    opacity: smoothstep(0.55, 1, amount),
+                    fontSize: font,
+                  }}
+                >
+                  {styles[i][1]}
+                </span>
+              );
+            })}
         </>
       )}
-      <div className="projection-toggle" role="group" aria-label="Масштаб карты">
-        <button className="projection-label" aria-pressed={!expanded} onClick={() => setExpanded(false)}>
-          Проекция MDS · L₁
+      <div className="projection-toggle" role="group" aria-label="Расположение стилей">
+        <button
+          className="projection-label"
+          title="Многомерное шкалирование манхэттенских расстояний"
+          aria-pressed={!expanded}
+          onClick={() => setExpanded(false)}
+        >
+          Проекция расстояний
         </button>
         <button aria-pressed={expanded} onClick={() => setExpanded(true)}>
-          Раздвинуть центры
+          По кругу
         </button>
       </div>
       {mode === 'all' && (
         <span className="projection-phase">
-          {second ? 'Второй' : 'Первый'} → последний · {fmt(samples[+second].dots.length)} диалогов
+          Ближайший стиль сменился в{' '}
+          <b>
+            {fmt(samples[+second].switched)} из {fmt(samples[+second].dots.length)}
+          </b>{' '}
+          диалогов
         </span>
       )}
     </div>
   );
 }
 
-export function OrbitMap({ p, mode, second = false, counts }: Props & { mode: 'example' | 'boundary' }) {
-  const boundary = mode === 'boundary';
-  const total = samples[0].dots.length;
-  const progress = mode === 'example' ? exampleProgress(p) : 1;
+export function ExampleMap({ p, second }: { p: number; second: boolean }) {
   const from = +second;
   return (
-    <div className="style-map" data-sample={mode} data-start={from + 1}>
-      <Plot p={p} mode={mode} second={second} counts={counts} />
+    <div className="style-map" data-sample="example" data-start={from + 1}>
+      <Plot p={p} mode="example" second={second} />
       <div className="projection-data">
-        <div className="projection-title">
-          {boundary ? 'Где оказались реплики?' : 'Расстояние до центра стиля'}
-        </div>
+        <div className="projection-title">Расстояние до центра стиля</div>
         <div className="projection-head">
-          <span>{boundary ? 'Ближайший стиль' : 'Стиль · L₁'}</span>
-          <span>{boundary ? 'Число реплик' : second ? 'Второй → последний' : 'Первый → последний'}</span>
-          <span>{boundary ? 'Доля' : 'Сближение'}</span>
+          <span>Стиль · L₁</span>
+          <span>{second ? 'Второй → последний' : 'Первый → последний'}</span>
+          <span>Сближение</span>
         </div>
-        {(boundary ? [...styleIndex, 5] : styleIndex).map((i) => {
-          const out = i === 5;
-          const [key, label, color] = styles[i] ?? ['', 'Вне всех пяти', outsideColor];
+        {styleIndex.map((i) => {
+          const [key, label, color] = styles[i];
           const e = example[key];
-          const val = boundary ? counts[i] : e[from] - e[2];
+          const val = e[from] - e[2];
           return (
             <div
               key={i}
               className="style-world"
-              data-best={mode === 'example' && i === example.nearest[2] && progress > 0.7 && !second}
-              data-out={out}
+              data-best={i === example.nearest[2] && exampleProgress(p) > 0.7 && !second}
             >
               <strong>
                 <i style={{ backgroundColor: color }} />
                 {label}
               </strong>
-              {boundary ? (
-                <>
-                  <div className="coverage-bar">
-                    <span style={{ backgroundColor: color, width: (100 * val) / total + '%' }} />
-                    {fmt(val)}
-                  </div>
-                  <b>{fmt((100 * val) / total, 1)} %</b>
-                </>
-              ) : (
-                <>
-                  <div className="example-distance">
-                    <span>{fmt(e[from], 3)}</span> {second ? '=' : '→'} <span>{fmt(e[2], 3)}</span>
-                  </div>
-                  <b>
-                    {val > 0 ? '+' : ''}
-                    {fmt(val, 3)}
-                  </b>
-                </>
-              )}
+              <div className="example-distance">
+                <span>{fmt(e[from], 3)}</span> {second ? '=' : '→'} <span>{fmt(e[2], 3)}</span>
+              </div>
+              <b>
+                {val > 0 ? '+' : ''}
+                {fmt(val, 3)}
+              </b>
             </div>
           );
         })}

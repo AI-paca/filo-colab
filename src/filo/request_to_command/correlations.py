@@ -11,7 +11,7 @@ from scipy.stats import t as student_t
 from filo import figures
 from filo import presentation as view
 from filo.request_to_command import group_review, profiles
-from filo.verdicts import FDR, Verdict
+from filo.verdicts import FDR
 
 
 class ActCorrelations:
@@ -67,7 +67,7 @@ class ActCorrelations:
             block = np.concatenate((self.x[:, start - 1 :], flag[:, :, None]), axis=2)
             block[~valid] = np.nan
             block[valid.sum(1) < 3] = np.nan
-            # Как на рисунке 6. Для повторных отборов сохраняем вклад каждого диалога.
+            # Для повторных отборов сохраняем вклад каждого диалога.
             matrix, counts, ranks = profiles.within_spearman(block)
             rho = (ranks[:, :, :-1] * ranks[:, :, [-1]]).sum(1)
             variable = (ranks != 0).any(1)
@@ -135,7 +135,7 @@ class ActCorrelations:
     def _matrix(rows, members, labels):
         if not rows or not members:
             return
-        # Состав, порядок признаков, подписи групп и шкала совпадают с рисунком 6.
+        # Сохраняем порядок признаков и шкалу матрицы после очистки.
         by_key = {(r["feature"], r["target"], r["start"]): r for r in rows}
         short = group_review._short_labels(labels)
         order = [r["feature"] for r in members]
@@ -218,7 +218,7 @@ class ActCorrelations:
                 eligible="Диалогов для сравнения",
             ),
             digits=2,
-            caption=f"Метки агента · {self.n:,} из {len(self.panel.ids):,} диалогов с рисунка 6".replace(
+            caption=f"Метки агента · {self.n:,} из {len(self.panel.ids):,} полных диалогов H4".replace(
                 ",", " "
             ),
         )
@@ -245,40 +245,17 @@ class ActCorrelations:
             display(HTML(counts.to_html(index=False, border=0, justify="left")))
         view.show_details("Коэффициенты Спирмена · q · число диалогов для каждого признака", detail)
 
-        shared = []
-        for k in order:
-            tests = [lookup[k, t, s] for s in (1, 2) for t in ("request", "command")]
-            if (
-                all(r["q"] is not None and r["q"] < FDR for r in tests)
-                and len({np.sign(r["rho"]) for r in tests}) == 1
-            ):
-                shared.append(labels.get(k, k))
         rates = [
             f"{r['eligible'] / r['dialogs']:.1%}".replace(".", ",") for r in self.tables["act_prevalence"]
         ]
         print(
             f"Сравнить просьбы с командами можно в {rates[0]} диалогов с первого хода и в {rates[1]} со второго."
         )
-        if shared:
-            print("Связь одного знака с обеими метками · " + ", ".join(shared) + ".")
 
-    def show_results(self, results):
+    def show_results(self, results, conclusion):
         self._show_correlations(self.tables["act_correlations"])
-        h0, h1 = self.decision
-        found = self._distinguishing(self.tables["act_correlations"])
-        if h1 is None:
-            outcome = "Недостаточно наблюдений для сравнения просьб и команд в обоих отрезках."
-        elif h1:
-            outcome = f"В прямом сравнении связь одного знака в обоих отрезках есть у {len(found)} из {len(self.panel.keys)} признаков."
-        else:
-            outcome = "Метод не позволил различить просьбы и команды по этим признакам в обоих отрезках."
-        print(f"H4.2 · H0 = {h0} · H1 = {h1}. {outcome}")
-        if h1:
-            labels = dict(self.panel.short, b_impr="повелительное наклонение")
-            for sign, title in [(1, "Чаще в командах"), (-1, "Чаще в просьбах")]:
-                chosen = [labels.get(k, k) for k in self.panel.keys if found.get(k, 0) == sign]
-                if chosen:
-                    print(title + " · " + ", ".join(chosen) + ".")
-        results["H4.2", "Агент"] = Verdict(
-            "H4.2", "Агент", h0, h1, outcome, ", ".join(sorted(found)), "act_correlations.csv"
+        selected = self._distinguishing(self.tables["act_correlations"])
+        text = conclusion(*self.decision, selected, self.tables["act_correlations"])
+        view.record(
+            results, "H4.2", "Агент", self.decision, text, ", ".join(sorted(selected)), "act_correlations.csv"
         )

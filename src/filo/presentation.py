@@ -9,7 +9,7 @@ import pandas as pd
 from IPython.display import HTML, display
 
 from . import figures, findings
-from .verdicts import Verdict, interpret
+from .verdicts import Verdict
 
 _tables = count(1)
 _root = Path(".")
@@ -79,9 +79,8 @@ def table(rows, columns, digits=3, *, caption=None, files=()):
     display(HTML("".join(html) + "</tbody></table>"))
 
 
-def record(results, key, sample, decision, detail, path, *, n=None, statistic=None):
+def record(results, key, sample, decision, outcome, detail, path, *, n=None, statistic=None, main=False):
     h0, h1 = decision
-    outcome = interpret(h0, h1)
     name = Path(path).name
     extra = " · ".join(x for x in [f"n = {n:,}".replace(",", " ") if n is not None else "", statistic] if x)
     color = "#176661" if h1 and not h0 else "#8b4b16" if h0 == h1 else "#234861"
@@ -94,7 +93,7 @@ def record(results, key, sample, decision, detail, path, *, n=None, statistic=No
         )
     )
     results[key, sample] = Verdict(
-        key, sample, h0, h1, outcome, " ".join(filter(None, (detail, extra))), name
+        key, sample, h0, h1, outcome, " ".join(filter(None, (detail, extra))), name, main=main
     )
 
 
@@ -107,12 +106,12 @@ def f1_pair(first, second):
     return f"{first['candidate']} {values}. Разность {diff} п. п., n = {first['n']}."
 
 
-def style_stats(rows, level):
+def style_stats(rows):
     if not rows:
         return "Нет сопоставимых пар."
     r = min(rows, key=lambda r: r["p_fdr"])
     return (
-        f"Отличаются от фона {sum(x['p_fdr'] < level for x in rows)} из {len(rows)} стилей, n = {r['n']}. "
+        f"Диалогов · {number(r['n'])}. "
         f"Минимум q · {findings.STYLES[r['target']]} {r['delta_pp']:+.2f} п. п., p = {r['p']:.3g}, q = {r['p_fdr']:.3g}."
     )
 
@@ -422,10 +421,10 @@ def final_models(rows):
             gain="К BIO, п. п.",
             user_f1="F1 речи, %",
             jaccard="Жаккар, %",
-            mcc="MCC",
+            mcc="φ Пирсона (MCC)",
         ),
         3,
-        caption="AutoML и BIO · F1 речи (мера Дайса), Жаккар и MCC (φ Пирсона)",
+        caption="AutoML и BIO · качество на общей панели и время на одно сообщение",
     )
     points = [r for r in rows if r["efficient"]]
     threshold = f"{rows[0]['min_agreement']:.4f}".replace(".", ",")
@@ -591,21 +590,6 @@ def decision_table(diagnostics, task):
     return rows
 
 
-def risk_result(rows, answer, error_limit):
-    passed = [r for r in rows if r["upper"] is not None and r["upper"] < error_limit]
-    if passed:
-        if any(r["mean_ms"] is None for r in passed):
-            return "Порог риска пройден. Для выбора самой быстрой модели не хватает замеров времени."
-        winner = min(passed, key=lambda r: (r["mean_ms"], r["upper"]))
-        return (
-            f"{winner['candidate']} · {winner['model']} · минимум {winner['mean_ms']:.3f} мс · "
-            + ", ".join(winner["features"])
-        )
-    if answer[0] is True:
-        return f"У всех проверенных моделей риск ошибки не ниже {error_limit:.0%}."
-    return f"Риск ниже {error_limit:.0%} не подтверждён."
-
-
 def transition_matrix(rows, title, fdr):
     """Keep the row denominator visible. A colour indicates a two-sided adjusted result."""
     labels = list(dict.fromkeys(r["previous"] for r in rows))
@@ -653,3 +637,31 @@ def show_details(title, captured):
             f'<details><summary style="cursor:pointer;color:inherit;font-weight:600">{escape(title)}</summary>{table}</details>'
         )
     )
+
+
+def number(value, digits=0):
+    return f"{value:,.{digits}f}".replace(",", " ").replace(".", ",")
+
+
+def frequency_names(keys):
+    # Count all tests but name overlapping grammatical categories just once in prose.
+    names = feature_labels()
+    names.update(
+        b_impr="повелительные формы",
+        cnt_verb_impr="повелительные формы",
+        cnt_nouns_all="существительные",
+        cnt_pos_prcl="частицы",
+    )
+    if "cnt_nouns_all" in keys:
+        keys = keys - {"cnt_noun_gent", "cnt_noun_inan"}
+    if "cnt_pos_prcl" in keys:
+        keys = keys - {"cnt_prcl_neg"}
+    words = list(dict.fromkeys(names.get(k, k) for k in sorted(keys)))
+    return ", ".join(words[:-1]) + " и " + words[-1] if len(words) > 1 else "".join(words)
+
+
+def error_range(rows):
+    rates = [r["error_pct"] for r in rows if r["error_pct"] is not None]
+    if not rates:
+        return "нет оценок"
+    return f"{number(min(rates), 1)}–{number(max(rates), 1)}%"
