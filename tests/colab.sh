@@ -12,6 +12,8 @@ if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null; then
 fi
 docker run --rm "${gpu[@]}" --user "$(id -u):$(id -g)" --shm-size=1g \
     -w /content -e HOME=/content -e PYTHONDONTWRITEBYTECODE=1 \
+    -e FILO_CODE_URL=git://127.0.0.1:9418/filo-colab \
+    -e FILO_LABELS_URL=git://127.0.0.1:9418/filo-annotations \
     -v "$run:/content" -v "$code/user_speech_analysis.ipynb:/content/user_speech_analysis.ipynb:ro" \
     -v "$code/.git:/remotes/filo-colab:ro" -v "$labels/.git:/remotes/filo-annotations:ro" \
     --entrypoint /bin/bash "$image" -ec '
