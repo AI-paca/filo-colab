@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { H5_DATA } from '../data/researchData';
 import { coverage, samples, styles, styleIndex } from '../utils/styleMap';
-import { OrbitMap } from './OrbitMap';
+import { OrbitMap, Plot } from './OrbitMap';
 import { approach, paired } from '../data/results.json';
 import { switchExample as example, crossing } from '../data/styleDistances.json';
 import { fmt, smoothstep } from '../utils/transitions';
@@ -156,89 +156,334 @@ const signed = (n: number) => (n > 0 ? '+' : '') + fmt(n, 2).replace('-', '−')
 const difference = ({ observed, background }: { observed: number; background: number }) =>
   (observed - background) * 100;
 
+const commonN = paired.ref_business.n;
+const rows = [0, 2, 1, 4, 3].map((i) => styles[i]); // Same order as the article.
+const passes = (q: number) => approach.map((sample) => rows.filter(([key]) => sample[key].q < q).length);
+// Use ±3 percentage points for full-sample estimates and paired intervals.
+const widthPct = (delta: number) => (delta * 100) / 6;
+const locationPct = (delta: number) => 50 + widthPct(delta) + '%';
+
+function comparisonFrame(p: number) {
+  const shift = smoothstep(0.24, 0.39, p);
+  const check = smoothstep(0.59, 0.7, p);
+  const stage = check >= 0.5 ? 2 : shift >= 0.5 ? 1 : 0;
+  return { p, shift, check, stage };
+}
+
+function SampleComparison({
+  frame,
+  threshold,
+}: {
+  frame: ReturnType<typeof comparisonFrame>;
+  threshold: number;
+}) {
+  const { p, shift, check, stage } = frame;
+  const counts = passes(threshold);
+  const highlights = styles.map(([key]) => {
+    const d = approach[Number(shift >= 0.5)][key];
+    return d.q < threshold ? signed(difference(d)) : '';
+  });
+  return (
+    <div className="h5-compare" data-stage={['first', 'second', 'paired'][stage]}>
+      <div className="h5-labels">
+        <div className="h5-colhead">
+          <b>Стиль</b>
+          <span>
+            Отклонение
+            <br />
+            от фона, п. п.
+          </span>
+        </div>
+        {rows.map(([key, label, color]) => (
+          <strong key={key}>
+            <i style={{ backgroundColor: color }} />
+            {label}
+          </strong>
+        ))}
+      </div>
+      {approach.map((sample, j) => (
+        <div key={j} className="h5-sample" data-start={j + 1}>
+          <div className="h5-colhead">
+            <b>{j ? 'Со 2-го хода' : 'С 1-го хода'}</b>
+            <span>{fmt(sample.ref_business.n)} диалогов</span>
+            <strong>
+              {counts[j]} из 5 <small>при q &lt; {String(threshold).replace('.', ',')}</small>
+            </strong>
+          </div>
+          {rows.map(([key, label, color]) => {
+            const d = sample[key],
+              value = difference(d),
+              hit = d.q < threshold;
+            const amount = j ? shift : smoothstep(0, 0.13, p);
+            const q = d.q < 0.001 ? '< 0,001' : '= ' + fmt(d.q, 3);
+            return (
+              <div
+                key={key}
+                className="h5-estimate"
+                data-significant={hit}
+                data-count={d.count}
+                title={
+                  label + ' · ' + percent(d.observed) + ' при фоне ' + percent(d.background) + ' · q ' + q
+                }
+              >
+                <div className="h5-axis" aria-hidden="true">
+                  <i
+                    style={{
+                      left: locationPct(Math.min(0, value) * amount),
+                      width: widthPct(Math.abs(value) * amount) + '%',
+                      backgroundColor: hit ? color : undefined,
+                    }}
+                  />
+                  <b style={{ left: locationPct(value), backgroundColor: hit ? color : undefined }} />
+                </div>
+                <span>{signed(value)}</span>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      <div className="h5-detail">
+        {check < 1 && (
+          <div className="h5-cloud" style={{ opacity: 1 - smoothstep(0, 0.57, check) }} inert={check > 0.5}>
+            <Plot mode="all" p={0} second={shift >= 0.5} blend={shift} highlights={highlights} />
+          </div>
+        )}
+        {check > 0 && (
+          <div className="h5-paired" style={{ opacity: smoothstep(0.45, 1, check) }}>
+            <div className="h5-colhead">
+              <b>{fmt(commonN)} общих диалогов</b>
+              <span>Оба отклонения считаем заново</span>
+              <span>Со 2-го минус с 1-го, п. п. · 95% ДИ</span>
+            </div>
+            {rows.map(([key, label, color]) => {
+              const d = paired[key];
+              const span = smoothstep(0.66, 0.8, p);
+              return (
+                <div
+                  className="h5-estimate"
+                  key={key}
+                  title={
+                    label +
+                    ' · ' +
+                    signed(d.second_delta_pp) +
+                    ' − (' +
+                    signed(d.first_delta_pp) +
+                    ') ≈ ' +
+                    signed(d.difference_pp) +
+                    ' п. п.'
+                  }
+                >
+                  <strong>
+                    <i style={{ backgroundColor: color }} />
+                    {label}
+                  </strong>
+                  <div className="h5-axis" aria-hidden="true">
+                    <i
+                      style={{
+                        left: locationPct(d.difference_pp + (d.ci_low_pp - d.difference_pp) * span),
+                        width: widthPct((d.ci_high_pp - d.ci_low_pp) * span) + '%',
+                      }}
+                    />
+                    <b style={{ left: locationPct(d.difference_pp) }} />
+                  </div>
+                  <span>
+                    {signed(d.difference_pp)}
+                    <small>
+                      {signed(d.ci_low_pp)} … {signed(d.ci_high_pp)}
+                    </small>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SampleDetails({ index, threshold }: { index: number; threshold: number }) {
+  const current = approach[index];
+  const sample = current.ref_business.n;
+  const { matrix, switched } = samples[index];
+  const count = sample - current.tie.count - current.no_approach.count;
+  return (
+    <>
+      <h3>
+        {index ? 'Со второго' : 'С первого'} хода · {fmt(sample)} диалогов
+      </h3>
+      <table className="paired-details">
+        <thead>
+          <tr>
+            <th>Стиль</th>
+            <th>Фон</th>
+            <th>Доля</th>
+            <th>Δ, п. п.</th>
+            <th>q</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([key, label]) => {
+            const d = current[key];
+            return (
+              <tr key={key} className={d.q < threshold ? 'style-hit' : ''}>
+                <td>{label}</td>
+                <td>{percent(d.background)}</td>
+                <td>{percent(d.observed)}</td>
+                <td>{signed(difference(d))}</td>
+                <td>{d.q < 0.001 ? '< 0,001' : fmt(d.q, 3)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p>
+        Один стиль лидирует в {fmt(count)} парах. Без сближения — {fmt(current.no_approach.count)}, с равным
+        результатом — {fmt(current.tie.count)}. В знаменателе все {fmt(sample)} пар.
+      </p>
+      <details>
+        <summary>
+          Смена ближайшего стиля · {fmt(switched)} из {fmt(sample)}
+        </summary>
+        <p>
+          Строка — ближайший стиль в начале, столбец — в конце. Здесь приведены только количества. Проверка q
+          относится к наибольшему сокращению расстояния.
+        </p>
+        <table className="paired-details transition-grid">
+          <thead>
+            <tr>
+              <th>Из / в</th>
+              {styleIndex.map((i) => (
+                <th key={i}>{styles[i][1][0]}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {styleIndex.map((i) => (
+              <tr key={i}>
+                <td>{styles[i][1]}</td>
+                {styleIndex.map((j) => (
+                  <td key={j}>{fmt(matrix[i][j])}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </>
+  );
+}
+
 function StyleApproach(props: SceneProps) {
   const { params } = props;
   const [p, transition] = useTransitionTo(props.p, props.seek);
-  const all = p >= 0.425;
-  const second = all ? p >= 0.73 : p >= 0.238;
-  const current = approach[Number(second)];
+  const [all, setAll] = useState(true);
+  const second = p >= 0.238;
   const threshold = String(params.fdrQ).replace('.', ',');
-  const passes = styles.filter(([key]) => current[key].q < params.fdrQ).length;
-  const sample = current.ref_business.n;
-  const count = sample - current.tie.count - current.no_approach.count;
-  const business = current.ref_business;
-  const { matrix, switched } = samples[+second];
-  const seekMap = (many: boolean, fromSecond: boolean) => {
-    const end = many ? (fromSecond ? 1 : 0.656) : fromSecond ? 0.345 : 0.193;
-    const begin = many ? (fromSecond ? 0.731 : 0.426) : fromSecond ? 0.238 : 0;
-    // Replay the selected window forwards, even if it was already active.
-    if (many) transition(end, begin, 3600);
-    else transition(end, !fromSecond ? 0 : many === all ? p : begin);
-  };
+  const business = approach[0].ref_business;
+  const frame = comparisonFrame(p);
+  const { stage } = frame;
   return (
     <>
-      <section className="graphic centered approach" data-start={second ? 2 : 1}>
+      <section className="graphic centered approach">
         <div className="approach-controls">
           <Switch
-            values={['Один диалог', 'Вся выборка']}
-            selected={Number(all)}
-            change={(i) => seekMap(!!i, second)}
+            values={['Вся выборка', 'Один диалог']}
+            selected={all ? 0 : 1}
+            change={(i) => {
+              setAll(!i);
+              if (i) transition(0.19, 0, 1800);
+              else {
+                const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+                props.seek(reduce ? 1 : 0, !reduce);
+              }
+            }}
           />
-          <span>{all ? fmt(sample) + ' диалогов' : 'Три реплики по ' + example.words + ' слова'}</span>
-          <Switch
-            values={['С 1-го хода', 'Со 2-го хода']}
-            selected={Number(second)}
-            change={(i) => seekMap(all, !!i)}
-          />
-        </div>
-        <div className="style-legend">
           {all ? (
-            <span>
-              Стрелка — от {second ? 'второго' : 'первого'} запроса к последнему. Цвет показывает ближайший
-              стиль.
-            </span>
-          ) : (
-            <span className="trajectory-legend">
-              {second ? (
-                'Второй и последний запросы совпадают на карте.'
-              ) : (
-                <>
-                  Художественный <i aria-hidden="true" /> Деловой
-                </>
-              )}
-            </span>
-          )}
-        </div>
-        <OrbitMap p={p} mode={all ? 'all' : 'example'} second={second} threshold={params.fdrQ} />
-        <div className="caption" aria-live="polite">
-          {!all ? (
-            !second ? (
-              <>
-                <b>Сначала ближе всего художественный стиль, в конце — деловой.</b> Расстояние до делового
-                центра сократилось с {fmt(example.ref_business[0], 2)} до {fmt(example.ref_business[2], 2)}. В
-                этом диалоге это наибольшее сближение.
-              </>
-            ) : (
-              <>
-                <b>Второй и последний ходы совпали по всем 13 частотам.</b> У обоих ближайший стиль деловой.
-                Если начать со второго хода, сдвига в этом диалоге нет.
-              </>
-            )
+            <Switch
+              values={['Карта с 1-го', 'Карта со 2-го', fmt(commonN) + ' общих']}
+              selected={stage}
+              change={(i) => transition([0.18, 0.47, 0.88][i], p, 800)}
+            />
           ) : (
             <>
-              {passes === 0 ? (
-                <b>Ни один стиль значимо не отличается от случайного фона.</b>
-              ) : (
-                <b>От фона отличаются {passes} из 5 стилей.</b>
-              )}{' '}
-              {params.fdrQ === 0.05
-                ? second
-                  ? 'Со второго хода для всех пяти стилей q ≥ 0,782. На 920 общих диалогах разница между двумя началами не подтверждена.'
-                  : 'С первого хода чаще ожидаемого сближались с художественным и разговорным стилями, реже — с деловым и публицистическим.'
-                : 'Порог в статье равен 0,05.'}
+              <span>Три реплики по {example.words} слова</span>
+              <Switch
+                values={['С 1-го хода', 'Со 2-го хода']}
+                selected={+second}
+                change={(i) => transition(i ? 0.345 : 0.19, i ? p : 0)}
+              />
             </>
           )}
         </div>
+        {all ? (
+          <>
+            <SampleComparison frame={frame} threshold={params.fdrQ} />
+            <div className="h5-key">
+              {stage === 2 ? (
+                <>
+                  <span>Для двух выборок 0 — совпадение с фоном</span>
+                  <span>Для общих диалогов 0 — нет разницы</span>
+                </>
+              ) : (
+                <>
+                  <span>− реже ожидаемого</span>
+                  <span>+ чаще ожидаемого</span>
+                  <span>Цвет — значимое отклонение</span>
+                </>
+              )}
+            </div>
+            <div className="caption" aria-live="polite">
+              {stage === 2 ? (
+                <>
+                  <b>С первого хода от фона отличаются четыре стиля, со второго — ни один.</b> На общих
+                  диалогах разница не подтвердилась. Все пять 95%-х доверительных интервалов включают ноль.
+                </>
+              ) : stage === 1 ? (
+                <>
+                  <b>Со второго хода ни один стиль не отличается от фона при q &lt; {threshold}.</b> Но состав
+                  выборки изменился. Что получится, если оставить только общие диалоги?
+                </>
+              ) : (
+                <>
+                  <b>
+                    С первого хода речь чаще ожидаемого сближается с художественным и разговорным стилями,
+                  </b>{' '}
+                  реже — с деловым и публицистическим.
+                </>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="style-legend">
+              <span className="trajectory-legend">
+                {second ? (
+                  'Второй и последний запросы совпадают на карте.'
+                ) : (
+                  <>
+                    Художественный <i aria-hidden="true" /> Деловой
+                  </>
+                )}
+              </span>
+            </div>
+            <OrbitMap p={p} mode="example" second={second} />
+            <div className="caption" aria-live="polite">
+              {!second ? (
+                <>
+                  <b>Сначала ближе всего художественный стиль, в конце — деловой.</b> Расстояние до делового
+                  центра сократилось с {fmt(example.ref_business[0], 2)} до {fmt(example.ref_business[2], 2)}.
+                  В этом диалоге это наибольшее сближение.
+                </>
+              ) : (
+                <>
+                  <b>Второй и последний ходы совпали по всем 13 частотам.</b> У обоих ближайший стиль деловой.
+                  Если начать со второго хода, сдвига в этом диалоге нет.
+                </>
+              )}
+            </div>
+          </>
+        )}
       </section>
       <Notes
         title="К какому стилю приблизилась речь"
@@ -262,22 +507,27 @@ function StyleApproach(props: SceneProps) {
             <p>
               В {paired.ref_business.n} диалогах длины всех трёх ходов совпали. Проверяем, меняется ли
               отклонение от фона, когда начинаем со второго хода. Для каждого стиля 95%-й интервал разности
-              включает ноль. Уверенно приписать различие первому ходу нельзя.
+              включает ноль. Интервалы получены бутстрепом по целым диалогам в 5 000 повторах. Уверенно
+              приписать различие первому ходу нельзя.
             </p>
             <table className="paired-details">
               <thead>
                 <tr>
                   <th>Стиль</th>
-                  <th>Разность, п. п.</th>
+                  <th>С 1-го</th>
+                  <th>Со 2-го</th>
+                  <th>Δ, п. п.</th>
                   <th>95% интервал</th>
                 </tr>
               </thead>
               <tbody>
-                {styles.map(([key, label]) => {
+                {rows.map(([key, label]) => {
                   const r = paired[key];
                   return (
                     <tr key={key}>
                       <td>{label}</td>
+                      <td>{signed(r.first_delta_pp)}</td>
+                      <td>{signed(r.second_delta_pp)}</td>
                       <td>{signed(r.difference_pp)}</td>
                       <td>
                         {signed(r.ci_low_pp)} … {signed(r.ci_high_pp)}
@@ -291,7 +541,9 @@ function StyleApproach(props: SceneProps) {
         }
       >
         <h3>
-          {all ? 'Вся выборка' : 'Один диалог'} · {second ? 'со второго' : 'с первого'} хода
+          {all
+            ? 'Сравнение с фоном для двух начал'
+            : 'Один диалог · ' + (second ? 'со второго' : 'с первого') + ' хода'}
         </h3>
         {!all ? (
           <>
@@ -328,83 +580,26 @@ function StyleApproach(props: SceneProps) {
           </>
         ) : (
           <>
-            <h3>Где сильнее всего сократилось расстояние</h3>
             <p>
-              Доли считаем по всем {fmt(sample)} парам. В {fmt(count)} есть один максимум, без сближения —{' '}
-              {fmt(current.no_approach.count)}, с равным результатом — {fmt(current.tie.count)}.
+              Ищем наибольшее положительное сокращение расстояния L₁. Из доли диалогов, где лидирует данный
+              стиль, вычитаем долю при случайном порядке пары. Цветом выделены отклонения при q &lt;{' '}
+              {threshold}.
             </p>
+            <SampleDetails index={0} threshold={params.fdrQ} />
+            <SampleDetails index={1} threshold={params.fdrQ} />
+            <h3>Откуда берётся фон</h3>
             <p>
-              Сравниваем долю наибольших сближений с каждым стилем с тем, что получили бы при случайном выборе
-              порядка двух реплик.
-            </p>
-            <table className="paired-details">
-              <thead>
-                <tr>
-                  <th>Стиль</th>
-                  <th>Фон</th>
-                  <th>Доля</th>
-                  <th>Δ, п. п.</th>
-                  <th>q</th>
-                </tr>
-              </thead>
-              <tbody>
-                {styles.map(([key, label]) => {
-                  const d = current[key];
-                  return (
-                    <tr key={key} className={d.q < params.fdrQ ? 'style-hit' : ''}>
-                      <td>{label}</td>
-                      <td>{percent(d.background)}</td>
-                      <td>{percent(d.observed)}</td>
-                      <td>{signed(difference(d))}</td>
-                      <td>{d.q < 0.001 ? '< 0,001' : fmt(d.q, 3)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <h3>Деловой стиль · {second ? 'со второго' : 'с первого'} хода</h3>
-            <p>
-              В прямом порядке он лидирует в {fmt(business.count)} парах, в обратном — в{' '}
-              {fmt(business.reverse)}. Фон равен их среднему, делённому на число всех пар. Получается{' '}
-              {percent(business.background)}.
-            </p>
-            <h3>Сменился ли ближайший центр</h3>
-            <p>
-              Строка — ближайший стиль в начале, столбец — в конце. Ближайший центр сменился в {fmt(switched)}{' '}
-              из {fmt(sample)} диалогов. В одной и той же области могут находиться реплики с разными
-              ближайшими центрами.
-            </p>
-            <table className="paired-details transition-grid">
-              <thead>
-                <tr>
-                  <th>Из / в</th>
-                  {styleIndex.map((i) => (
-                    <th key={i}>{styles[i][1][0]}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {styleIndex.map((i) => (
-                  <tr key={i}>
-                    <td>{styles[i][1]}</td>
-                    {styleIndex.map((j) => (
-                      <td key={j}>{fmt(matrix[i][j])}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p>
-              Это описательные количества. Для них здесь нет проверки значимости. Когда каждая из двух реплик
-              попадала ровно в одну область, в обоих случаях это был один и тот же стиль.
+              Берём первый и последний ходы. В прямом порядке деловой стиль лидирует в {fmt(business.count)}{' '}
+              парах, в обратном — в {fmt(business.reverse)}. Оба порядка равновероятны. Их среднее делим на{' '}
+              {fmt(business.n)} и получаем {percent(business.background)}.
             </p>
           </>
         )}
         <MapMethod />
         <p>
           Цвет стрелки меняется от ближайшего стиля в начале к ближайшему в конце. Соединяем две измеренные
-          позиции, промежуточные ходы не восстанавливаем. Если позиции совпали, остаётся точка. Во время
-          движения отдельные стрелки выделяются для наглядности. Статистическую значимость показывает q.
+          позиции, промежуточные ходы не восстанавливаем. Если позиции совпали, остаётся точка. При смене
+          начала заменяем всю выборку сразу. Наведите указатель на конечную точку, чтобы увидеть одну пару.
         </p>
         <h3>Доля без сближения</h3>
         <Bars

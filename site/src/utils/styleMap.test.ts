@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { motionColor, coverage, samples, styles, styleLayout, spreadPoint, projectedPairs } from './styleMap';
-import { approach, nearest } from '../data/results.json';
+import { approach, nearest, paired } from '../data/results.json';
 import { centers, crossing, switchExample } from '../data/styleDistances.json';
 
 test('Coverage uses the union of five length-specific regions, independent of the closest centre', () => {
@@ -83,11 +83,10 @@ test('The common map separates the centres without crossing or clipping any of t
         const paths = projectedPairs(view, i);
         assert.equal(paths.length, i ? 3880 : 5342);
         assert.equal(paths.filter((path) => path.length > 0).length, i ? 2505 : 3316);
-        for (const { from, to, delay, length, d } of paths) {
+        for (const { from, to, length, d } of paths) {
           assert.ok(from.x > 0 && from.x < w && from.y > 0 && from.y < h);
           assert.ok(to.x > 0 && to.x < w && to.y > 0 && to.y < h);
           assert.equal(length === 0, d.x0 === d.x1 && d.y0 === d.y1);
-          assert.ok(delay >= 0 && delay + 0.16 <= 1);
         }
       }
     }
@@ -112,4 +111,20 @@ test('A moving request takes the colours of its actual closest centres with a co
   const frames = Array.from({ length: 11 }, (_, i) => motionColor(a, last, i / 10));
   assert.equal(new Set(frames).size, 11);
   assert.equal(motionColor(a, last, 0.5), motionColor(last, a, 0.5));
+});
+
+test('Direct H5 contrasts use the same 920 dialogs, separate from the two full samples', () => {
+  for (const [key] of styles) {
+    const r = paired[key];
+    assert.equal(r.n, 920);
+    assert.ok(Math.abs(r.difference_pp - (r.second_delta_pp - r.first_delta_pp)) < 1e-12);
+    assert.ok(r.ci_low_pp < 0 && r.ci_high_pp > 0);
+    const [a, b] = approach.map((sample) => {
+      const x = sample[key];
+      assert.equal(x.background, (x.count + x.reverse) / (2 * x.n));
+      return 100 * (x.observed - x.background);
+    });
+    assert.notEqual((b - a).toFixed(2), r.difference_pp.toFixed(2));
+    assert.ok([a, b, r.ci_low_pp, r.ci_high_pp].every((x) => Math.abs(x) <= 3));
+  }
 });

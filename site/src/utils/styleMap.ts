@@ -69,23 +69,13 @@ export function styleLayout(w: number, h: number, spread = 0) {
 }
 export type MapLayout = ReturnType<typeof styleLayout>;
 export function projectedPairs(view: MapLayout, sample: number) {
-  return samples[sample].dots.map((d, j) => {
+  return samples[sample].dots.map((d) => {
     const from = view.project(d.x0, d.y0);
     const to = view.project(d.x1, d.y1);
     const dx = to.x - from.x,
       dy = to.y - from.y;
     const length = Math.hypot(dx, dy);
-    return {
-      d,
-      from,
-      to,
-      dx,
-      dy,
-      length,
-      accent: j % 61 === 0,
-      // Stable staging independent of direction, style or q.
-      delay: 0.84 * ((j * 0.61803398875) % 1),
-    };
+    return { d, from, to, dx, dy, length };
   });
 }
 
