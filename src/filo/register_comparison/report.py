@@ -21,7 +21,7 @@ OUTCOMES = {**STYLES, "no_approach": "Нет приближения", "tie": "О
 def observations(db, source, seed, minimum, workers):
     """Read both halves of H2–H3. Exclude words spanning annotation boundaries."""
     vocab = {i: fields for i, fields in dictionary(db).items() if "ru_words" in fields}
-    batches = word_batches(endpoints(db, source, seed), set(vocab), source, minimum, workers)
+    batches = word_batches(endpoints(db, source, seed, stage="H5"), set(vocab), source, minimum, workers)
     for dialog, group in groupby(batches, key=lambda r: r[0]):
         rows = []
         for _, length, turn, words in group:

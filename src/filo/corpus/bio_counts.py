@@ -7,6 +7,7 @@ from unicodedata import category
 
 import pyarrow as pa
 
+from filo.progress import track
 from filo.segmentation.profiles import UNITS, dictionary, word_offsets
 
 
@@ -177,7 +178,7 @@ def prepare(db, features, workers=1, source="bio", model_id=None, russian_only=F
         pool = ProcessPoolExecutor(workers, mp_context=get_context("spawn")) if workers > 1 else None
         try:
             pending = deque()
-            for start in range(lo or 0, (hi or -1) + 1, 1024):
+            for start in track(range(lo or 0, (hi or -1) + 1, 1024), "H4 · речевые акты", "пакетов"):
                 params = [start, start + 1023]
                 if source == "l_model":
                     params.append(model_id)

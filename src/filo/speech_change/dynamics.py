@@ -61,7 +61,7 @@ def measure(db, corpus, candidates, source, seed, minimum, t, workers=1, *, pane
     coding = corpus.coding[:, [corpus.keys.index(k) for k in keys]]
     punctuation = [(i, stylometry.SIGNS.index(k) + 1) for i, k in enumerate(keys) if k in stylometry.SIGNS]
     rus = {k for k, fields in dictionary(db).items() if "ru_words" in fields}
-    stream = stylometry.endpoints(db, source, seed, all_turns=True)
+    stream = stylometry.endpoints(db, source, seed, all_turns=True, stage="H3")
     rows = (
         (d, n, i, word_rates(words, coding, punctuation, t))
         for d, n, i, words in stylometry.word_batches(stream, rus, source, minimum, workers)

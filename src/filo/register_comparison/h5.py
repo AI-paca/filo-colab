@@ -5,6 +5,7 @@ import hashlib
 import numpy as np
 from scipy.stats import binom, chi2_contingency, chisquare, norm
 
+from filo.progress import Bar
 from filo.segmentation.vocabulary import POS13
 from filo.speech_change.h2 import MIN_WORDS, adjust
 
@@ -20,9 +21,7 @@ def coordinates(db, space):
     if space == "without_pos13":
         if not db.sql("""select count(*) from information_schema.tables where table_schema='s12_register_comparison'
                          and table_name='reference_coordinates'""").fetchone()[0]:
-            raise ValueError(
-                "Для H5 нужны образцы пяти стилей. Выполните study.references(db, LABELS)."
-            )
+            raise ValueError("Для H5 нужны образцы пяти стилей. Выполните study.references(db, LABELS).")
         return {
             k: [k]
             for (k,) in db.sql(
@@ -322,6 +321,7 @@ def run(
     has_words = db.sql("""select count(*) from information_schema.tables
         where table_schema='s12_register_comparison' and table_name='reference_words'""").fetchone()[0]
     outputs = {}
+    bar = Bar(f"H5 · расстояния · {device}", len(mappings) * len(metrics), "вариантов")
     for space, mapping in mappings.items():
         projection = np.array([[int(k in kk) for kk in mapping.values()] for k in keys], float)
         first = a @ projection
@@ -513,4 +513,5 @@ def run(
                     if row["p"] is not None:
                         row["p_fdr"] = float(q)
             outputs[space, metric] = out
+            bar.advance(detail=metric)
     return outputs

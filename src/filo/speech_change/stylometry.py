@@ -7,6 +7,7 @@ from itertools import groupby
 import numpy as np
 from scipy.stats import binom
 
+from filo.progress import Bar
 from filo.segmentation.profiles import dictionary, word_offsets
 from filo.segmentation.vocabulary import POS13, REQUEST_FEATURES, b_category
 from filo.stability import nested_samples
@@ -46,7 +47,7 @@ def vocabulary(patterns):
     return keys, coding, catalog
 
 
-def endpoints(db, source, seed, *, all_turns=False):
+def endpoints(db, source, seed, *, all_turns=False, stage="H2"):
     turns = (
         "m.dialog_total_turns >= 4"
         if all_turns
@@ -70,15 +71,19 @@ def endpoints(db, source, seed, *, all_turns=False):
         else """exists(
         select 1 from s04_annotation.agent a where a.message_id=m.message_id and a.cleaning_error=false)"""
     )
+    population = f"""from selected m join s03_segmentation.profiles p using(message_id) {query}
+        where m.eligible and {turns} and {guard}"""
+    bar = Bar(
+        f"{stage} · чтение авторских ходов", db.sql("select count(*) " + population).fetchone()[0], "ходов"
+    )
     rows = db.execute(
         f"""select m.dialog_id,m.dialog_total_turns,m.turn_index,m.text_raw,p.pattern_ids,s.spans
-        from selected m join s03_segmentation.profiles p using(message_id) {query}
-        where m.eligible and {turns} and {guard}
-        order by sha256(?||m.dialog_id),m.dialog_id,m.turn_index""",
+        {population} order by sha256(?||m.dialog_id),m.dialog_id,m.turn_index""",
         [f"H2-H3/{seed}/"],
     )
     while batch := rows.fetchmany(512):
         yield from batch
+        bar.advance(len(batch))
 
 
 @dataclass

@@ -15,6 +15,7 @@ from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 from filo import figures, runtime
 from filo import presentation as view
+from filo.progress import track
 from filo.verdicts import FDR, Verdict
 
 
@@ -65,7 +66,10 @@ class ProfileTransitions:
         self.tables = dict(sequence_growth=[], sequences=[], pearson=[])
         run = partial(self._resample, check=checks, subdraws=subdraws)
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            for growth, rows, tests in pool.map(run, samples(len(self.paths))):
+            draws = list(samples(len(self.paths)))
+            for growth, rows, tests in track(
+                pool.map(run, draws), "H4 · перестановочный критерий", "выборок", len(draws)
+            ):
                 self.tables["sequence_growth"].extend(growth)
                 self.tables["sequences"].extend(rows)
                 self.tables["pearson"].extend(tests)
